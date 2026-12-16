@@ -18,7 +18,7 @@
     <PackageId>SshJobs</PackageId>
     <Version>0.1.0</Version>
     <Authors>usikpavel</Authors>
-    <Description>MCP server, CLI and web UI for long-running SSH jobs.</Description>
+    <Description>MCP server, CLI and dashboard for long-running SSH jobs.</Description>
     <PackageTags>ssh;dotnet-tool;mcp;mcp-server;ai-agents;jobs;remote</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

@@ -1,6 +1,6 @@
 # sshjobs
 
-**MCP server, CLI and web UI for long-running SSH jobs.**
+**MCP server, CLI and dashboard for long-running SSH jobs.**
 
 <!-- mcp-name: io.github.usikpavel/sshjobs -->
 
@@ -17,7 +17,13 @@ builds, deploys, backups, log tailing. It is a .NET tool with three faces:
 - **CLI** — the same operations from a terminal, including one-shot `exec`;
 - **dashboard** — a local page with the job list and a live log tail.
 
+[![sshjobs dashboard](assets/sshjobs-ui.png)](assets/sshjobs-ui.png)
+
+*Click the image to open the full-size screenshot. It shows the dashboard with demo jobs.*
+
 > **Status: 0.1.0.** Command names and MCP tool names may change before 1.0.
+
+> **Used by [Solo .NET Harness](https://github.com/usikpavel/solo-dotnet-harness); the harness starts the service from a VS Code task and gives the agent the `sshjobs` MCP server.**
 
 ## Why it exists
 
@@ -50,9 +56,31 @@ next tool call.
 - **Jobs outlive the agent chat.** The state directory is shared by every user listed in `hosts.json`,
   so a job started by one account is visible to another.
 
-**When it is not a good fit:** one-off commands that finish in a second (plain `ssh` is simpler), a
-fleet of dozens of machines with orchestration and inventory (use a configuration-management tool),
-or hosts where you cannot get a non-interactive shell and a writable state directory.
+## A typical loop
+
+```bash
+sshjobs                      # start the service: MCP endpoint and dashboard
+sshjobs exec --host build "systemctl status nginx"
+# from an agent or MCP client:
+# ssh_start → ssh_status / ssh_tail → ssh_wait → ssh_kill
+```
+
+## When it is not a good fit
+
+One-off commands that finish in a second (plain `ssh` is simpler), a fleet of dozens of machines with
+orchestration and inventory (use a configuration-management tool), or hosts where you cannot get a
+non-interactive shell and a writable state directory.
+
+## Requirements
+
+- .NET 10 SDK or the ASP.NET Core runtime. The dashboard uses the ASP.NET Core shared framework; the
+  SDK includes it.
+- SSH access to the target hosts with key-based authentication. Password login is not supported; a
+  sudo password, if needed, is read from a file.
+- A writable state directory on every host: `/var/tmp/sshjobs` on Linux, `C:\ProgramData\sshjobs` on
+  Windows.
+- `setsid` on Linux (normally present) and PowerShell 5.1+ on Windows.
+- A `hosts.json` with at least one host; the tool does not create it.
 
 ## Install
 
@@ -208,11 +236,14 @@ dotnet pack src/SshJobs/SshJobs.csproj -c Release -o nupkg
 The test project uses TUnit (`Microsoft Testing Platform`). The package contains
 `tools/net10.0/any/sshjobs.dll`, `wwwroot/**` (dashboard and dictionaries) and `.mcp/server.json`.
 
-## Related
+## Update and uninstall
 
-Used by [Solo .NET Harness](https://github.com/usikpavel/solo-dotnet-harness): the harness starts the
-service from a VS Code task and lets the agent work with remote machines through the `sshjobs` MCP
-server.
+```bash
+dotnet tool update -g SshJobs
+dotnet tool uninstall -g SshJobs
+```
+
+After updating a running service, restart it: the process keeps the old version.
 
 ## License
 
