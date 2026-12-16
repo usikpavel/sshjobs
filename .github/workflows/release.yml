@@ -1,0 +1,84 @@
+name: Release to NuGet
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (must match the csproj and server.json versions)'
+        required: true
+        type: string
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check versions
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path src/SshJobs/SshJobs.csproj -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
+          if ('${{ github.ref }}' -like 'refs/tags/*') {
+            $tag = '${{ github.ref_name }}'.TrimStart('v')
+            if ($tag -ne $version) { throw "Tag $tag does not match the csproj version $version" }
+          } elseif ('${{ github.event.inputs.version }}' -ne $version) {
+            throw "Input version does not match the csproj version $version"
+          }
+          $server = Get-Content .mcp/server.json -Raw | ConvertFrom-Json
+          if ($server.version -ne $version) { throw "server.json version $($server.version) does not match $version" }
+          if ($server.packages[0].version -ne $version) { throw "server.json package version does not match $version" }
+          if ($server.packages[0].identifier -ne 'SshJobs') { throw 'server.json package identifier must be SshJobs' }
+
+      - name: Build
+        run: dotnet build sshjobs.slnx --configuration Release
+
+      - name: Test
+        run: dotnet run --project tests/SshJobs.Tests/SshJobs.Tests.csproj --configuration Release --no-build -- --no-ansi --progress off
+
+      - name: Pack
+        run: dotnet pack src/SshJobs/SshJobs.csproj --configuration Release --output nupkg
+
+      - name: Verify package layout
+        shell: pwsh
+        run: |
+          $tool = Get-ChildItem nupkg -Filter 'SshJobs.*.nupkg' | Select-Object -First 1
+          if (-not $tool) { throw 'No SshJobs nupkg found' }
+          if (Get-ChildItem nupkg -Filter '*.snupkg') { throw 'A symbols package is not published' }
+          $entries = tar -tf $tool.FullName
+          foreach ($required in 'tools/net10.0/any/sshjobs.dll','tools/net10.0/any/wwwroot/index.html','tools/net10.0/any/wwwroot/i18n/en.json','.mcp/server.json','README.md','README.ru.md','LICENSE') {
+            if (-not ($entries -contains $required)) { throw "$required is missing from the package" }
+          }
+
+      - name: NuGet login (trusted publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet
+        shell: pwsh
+        run: |
+          $packages = Get-ChildItem nupkg -Filter '*.nupkg' | Where-Object { $_.Name -notlike '*.snupkg' }
+          if (-not $packages) { throw 'No nupkg found' }
+          foreach ($p in $packages) {
+            dotnet nuget push $p.FullName --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { throw "push failed for $($p.Name)" }
+          }
+
+      - name: Attach packages to the GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: nupkg/*.nupkg

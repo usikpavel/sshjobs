@@ -21,6 +21,7 @@
     <Description>MCP server, CLI and web UI for long-running SSH jobs.</Description>
     <PackageTags>ssh;dotnet-tool;mcp;mcp-server;ai-agents;jobs;remote</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/usikpavel/sshjobs</PackageProjectUrl>
     <RepositoryUrl>https://github.com/usikpavel/sshjobs</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -49,6 +50,14 @@
   <ItemGroup>
     <!-- Страница дашборда и словари: в пакет попадают через output, в дереве работает live-edit. -->
     <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" Pack="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\README.ru.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+    <None Include="..\..\CHANGELOG.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\.mcp\server.json" Pack="true" PackagePath=".mcp/" />
   </ItemGroup>
 
 </Project>
