@@ -13,6 +13,11 @@ public sealed class PortOwnerTests
     [Test]
     public async Task Finds_Current_Process_On_Listening_Port()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // PortOwner uses the Windows IP helper API.
+        }
+
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         try
@@ -33,6 +38,11 @@ public sealed class PortOwnerTests
     [Test]
     public async Task Returns_Null_When_Nothing_Listens()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // PortOwner uses the Windows IP helper API.
+        }
+
         int port;
         using (var listener = new TcpListener(IPAddress.Loopback, 0))
         {

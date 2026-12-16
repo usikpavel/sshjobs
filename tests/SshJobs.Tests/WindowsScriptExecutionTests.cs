@@ -66,9 +66,15 @@ public sealed class WindowsScriptExecutionTests
         try
         {
             // Дочерний powershell.exe пишет байты системной ANSI-кодировки — как нативная
-            // программа, которая не знает про кодировку консоли PowerShell.
+            // программа, которая не знает про кодировку консоли PowerShell. На англоязычном
+            // runner ANSI-кодировка не содержит кириллицы, поэтому берём текст, который она
+            // умеет представить: «Файлы» на русской Windows, «Files» на остальных.
             const string command =
-                "$b64 = [Convert]::ToBase64String([Text.Encoding]::Default.GetBytes('Файлы'))\n" +
+                "$enc = [Text.Encoding]::Default\n" +
+                "$text = 'Файлы'\n" +
+                "if ($enc.GetString($enc.GetBytes($text)) -ne $text) { $text = 'Files' }\n" +
+                "[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'ansi-text.txt'), $text, [Text.Encoding]::UTF8)\n" +
+                "$b64 = [Convert]::ToBase64String($enc.GetBytes($text))\n" +
                 "& powershell.exe -NoProfile -NonInteractive -Command \"`$b=[Convert]::FromBase64String('$b64'); " +
                 "[Console]::OpenStandardOutput().Write(`$b,0,`$b.Length)\"\n";
             File.WriteAllText(Path.Combine(dir, "cmd.ps1"), command,
@@ -77,9 +83,10 @@ public sealed class WindowsScriptExecutionTests
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
             _ = RunPowerShellFile(Path.Combine(dir, "run.ps1"), dir);
+            var text = File.ReadAllText(Path.Combine(dir, "ansi-text.txt"), Encoding.UTF8);
             var log = File.ReadAllText(Path.Combine(dir, "log"), Encoding.UTF8);
 
-            await Assert.That(log).Contains("Файлы");
+            await Assert.That(log).Contains(text);
         }
         finally
         {
