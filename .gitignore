@@ -1,0 +1,9 @@
+bin/
+obj/
+nupkg/
+.tools/
+TestResults/
+.vs/
+.serena/
+*.user
+*.nupkg

@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>SshJobs</RootNamespace>
+    <AssemblyName>sshjobs</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- В окружении Comate задана переменная PLATFORM=saas, и MSBuild из-за неё кладёт
+         вывод в bin\saas\... — отключаем добавление платформы в путь. -->
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>sshjobs</ToolCommandName>
+    <PackageId>SshJobs</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>usikpavel</Authors>
+    <Description>MCP server, CLI and web UI for long-running SSH jobs.</Description>
+    <PackageTags>ssh;dotnet-tool;mcp;mcp-server;ai-agents;jobs;remote</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/usikpavel/sshjobs</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/usikpavel/sshjobs</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReleaseNotes>https://github.com/usikpavel/sshjobs/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PackageType>McpServer</PackageType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ASP.NET Core shared framework hosts the dashboard; no extra packages. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.2.0" />
+    <PackageReference Include="SSH.NET" Version="2026.0.0" />
+    <PackageReference Include="System.CommandLine" Version="2.0.13" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.401" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SshJobs.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Страница дашборда и словари: в пакет попадают через output, в дереве работает live-edit. -->
+    <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" Pack="false" />
+  </ItemGroup>
+
+</Project>

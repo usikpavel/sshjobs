@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/SshJobs/SshJobs.csproj" />
+  <Project Path="tests/SshJobs.Tests/SshJobs.Tests.csproj" />
+</Solution>

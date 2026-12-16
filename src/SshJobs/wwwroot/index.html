@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>sshjobs</title>
+<style>
+  html, body { height: 100%; }
+  body { font: 13px/1.45 ui-monospace, Consolas, monospace; margin: 0; background: #1e1e1e; color: #d4d4d4;
+         display: flex; flex-direction: column; overflow: hidden; }
+  header { flex: none; padding: 8px 12px; background: #252526; border-bottom: 1px solid #333; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  /* Список команд: по умолчанию треть экрана, дальше — своя прокрутка; высота тянется сплиттером. */
+  .list { flex: none; height: 33vh; overflow: auto; }
+  .split { flex: none; height: 6px; background: #333; cursor: row-resize; }
+  .split:hover { background: #4ec9b0; }
+  .view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  header b { color: #4ec9b0; }
+  header .grow { flex: 1; }
+  button { font: inherit; background: #3a3d41; color: #d4d4d4; border: 1px solid #555; border-radius: 3px; padding: 3px 10px; cursor: pointer; }
+  button:hover { background: #45494e; }
+  /* Ширина таблицы — по содержимому (не растягиваем); колонки тянутся за правый край заголовка. */
+  table { border-collapse: collapse; }
+  th, td { padding: 3px 8px; border-bottom: 1px solid #2d2d2d; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  th { color: #888; font-weight: normal; cursor: grab; user-select: none; }
+  /* Перетаскиваемый заголовок — непрозрачный фон: при полупрозрачности сквозь него просвечивают
+     буквы/числа данных столбца и названия колонок не читаются. */
+  th.dragging { background: #3a3d41; color: #d4d4d4; cursor: grabbing; }
+  /* Пока тянем колонку — список не прокручивается (иначе цель «уезжает» из-под курсора). */
+  body.col-dragging { cursor: grabbing; }
+  body.col-dragging .list { overflow: hidden; }
+  th.sorted { color: #d4d4d4; }
+  th .arrow { color: #4ec9b0; font-size: 10px; }
+  thead th { position: sticky; top: 0; background: #1e1e1e; z-index: 1; }   /* шапка не уезжает при прокрутке списка */
+  /* «Ручка» ширины колонки: видна всегда тонкой линией у границы, при наведении — акцентная. */
+  th .grip { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; }
+  th .grip::before { content: ''; position: absolute; top: 15%; right: 3px; width: 1px; height: 70%; background: #55555c; }
+  th .grip:hover { background: rgba(78, 201, 176, .18); }
+  th .grip:hover::before { background: #4ec9b0; }
+  tr.j { cursor: pointer; user-select: none; }
+  tr.j:hover { background: #2a2d2e; }
+  tr.sel { background: #094771; }
+  tr.mark { background: #4d2b2b; }       /* выделена на удаление */
+  tr.mark.sel { background: #5a3a1c; }   /* и просматривается, и выделена */
+  .name { color: #dcdcaa; }
+  .id { color: #777; font-size: 11px; }
+  .time { color: #b5cea8; }
+  .time .dur { display: block; color: #6a9955; font-size: 11px; }   /* длительность — другой строкой и тоном */
+  .unit { color: #6a9955; font-size: 11px; }                        /* единица измерения — своим тоном, чтобы не сливалась с числом */
+  .running { color: #4ec9b0; }
+  .done { color: #9cdcfe; }
+  .dead { color: #f48771; }
+  .cmd { flex: none; max-height: 30vh; overflow: auto; margin: 0; padding: 8px 12px; background: #202020; border-top: 1px solid #333;
+         border-bottom: 1px solid #333; white-space: pre-wrap; word-break: break-all; color: #ce9178; }
+  .cmd .meta { display: block; color: #777; margin-bottom: 4px; }
+  /* Текст команды: по умолчанию видны первые ~4 строки, дальше — кнопка «весь текст команды». */
+  .cmdtext { white-space: pre-wrap; word-break: break-all; max-height: 5.8em; overflow: hidden; }
+  .cmdtext.full { max-height: none; }
+  .more { margin: 6px 0 0; padding: 1px 8px; font-size: 11px; }
+  pre { margin: 0; padding: 8px 12px; flex: 1 1 auto; min-height: 0; overflow: auto; background: #181818; white-space: pre-wrap; }
+  .hint { color: #777; }
+</style>
+</head>
+<body>
+
+<header>
+  <span><b id="brand">sshjobs</b><span class="hint"> · <span data-i18n="header.tagline">commands on the host</span></span> <b id="count"></b></span>
+  <span class="hint" id="status"></span>
+  <span class="grow"></span>
+  <span class="hint" id="cfg"></span>
+  <button id="del" title="delete selected rows: click to select, Ctrl/Shift+click to add" data-i18n-title="button.delete.title">delete selected (0)</button>
+  <button id="clean" title="delete ALL completed jobs (running ones are kept)" data-i18n-title="button.clean.title" data-i18n="button.clean">clean up completed</button>
+  <button id="lang" title="Switch to Russian" aria-label="Interface language">EN</button>
+</header>
+
+<div class="list" id="list">
+<table>
+  <thead><tr><th data-col="name"><span data-i18n="th.name">command</span></th><th data-col="time" title="start and duration" data-i18n-title="th.time.title"><span data-i18n="th.time">time</span></th><th data-col="state"><span data-i18n="th.state">state</span></th><th data-col="rc"><span data-i18n="th.rc">rc</span></th><th data-col="pid"><span data-i18n="th.pid">pid</span></th><th data-col="log"><span data-i18n="th.log">log</span></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+
+<div class="split" id="split" title="drag to change the list height; double-click to restore one third of the screen" data-i18n-title="split.title"></div>
+
+<div class="view">
+<div class="cmd" id="cmd" data-i18n="cmd.pick">select a job…</div>
+<!-- done — завершённые строки, live — текущая (последняя) строка, которую команда переписывает через \r -->
+<pre id="log"><span id="done"></span><span id="live"></span></pre>
+</div>
+
+<script src="i18n.js"></script>
+<script>
+let sel = null, cursor = 0, atBottom = true, pending = '', sizes = {}, jobsById = {};
+let order = [], marked = new Set(), anchor = null, rangeBase = new Set();
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+
+// Как в терминале: если строка переписана через \r, видно только то, что после последнего \r.
+function segment(s) {
+  const i = s.lastIndexOf('\r');
+  return i < 0 ? s : s.slice(i + 1);
+}
+
+// Завершённая строка приходит с '\n'; необязательный '\r' перед ним — это CRLF, а не
+// перерисовка прогресса. Без снятия хвостового '\r' segment() возвращает пустую строку
+// (Windows-лог: "привет мир\r\n" → "привет мир\r" → "").
+function completeLine(s) {
+  return segment(s.endsWith('\r') ? s.slice(0, -1) : s);
+}
+
+// Docker Compose в non-TTY печатает каждое обновление прогресса отдельной строкой
+// (" 4a88a1e0f4e2 Downloading 66.06MB") — в логе копится «стена» одинаковых строк, хотя в
+// терминале строка слоя просто перерисовывается. Держим по одному текстовому узлу на слой и
+// обновляем его — на экране получается одна строка на слой с последним состоянием, как в консоли.
+const PROGRESS_RE = /^\s*([0-9a-f]{12}) (Waiting|Pulling fs layer|Downloading|Verifying Checksum|Download complete|Extracting|Pull complete)\b/;
+let progressNodes = new Map();
+
+function appendLogLine(line) {
+  const m = PROGRESS_RE.exec(line);
+  if (!m) {
+    $('done').appendChild(document.createTextNode(line + '\n'));
+    return;
+  }
+  const key = m[1];
+  const node = progressNodes.get(key);
+  if (node) {
+    node.textContent = line + '\n';
+    return;
+  }
+  const created = document.createTextNode(line + '\n');
+  progressNodes.set(key, created);
+  $('done').appendChild(created);
+}
+
+function clearLog() {
+  $('done').textContent = '';
+  $('live').textContent = '';
+  progressNodes = new Map();
+}
+
+// Время старта — из meta.json (UTC, ISO); показываем в местном времени браузера.
+function fmtStart(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+         pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+
+// Длительность: у завершённой — до момента записи rc, у идущей — растёт (список обновляется раз в 2 с).
+function durationOf(j) {
+  if (!j || !j.startedUtc) return null;
+  const start = Date.parse(j.startedUtc);
+  if (isNaN(start)) return null;
+  if (j.endedEpoch) return j.endedEpoch * 1000 - start;
+  return j.state === 'running' ? Date.now() - start : null;
+}
+
+function fmtDur(ms) {
+  if (ms === null || ms === undefined || isNaN(ms) || ms < 0) return '';
+  let s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600); s -= h * 3600;
+  const m = Math.floor(s / 60); s -= m * 60;
+  return (h > 0 ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s));
+}
+
+// --- ширины колонок: тянутся за правый край заголовка, запоминаются в браузере ------
+const COLS_KEY = 'sshjobs.cols';
+const table = () => document.querySelector('table');
+const ths = () => [...document.querySelectorAll('thead th')];
+
+function saveWidths() {
+  try {
+    const map = {};
+    for (const th of ths()) {
+      if (th.dataset.col) { map[th.dataset.col] = Math.round(parseFloat(th.style.width) || 0); }
+    }
+    localStorage.setItem(COLS_KEY, JSON.stringify(map));
+  } catch (e) { /* приватный режим — не критично */ }
+}
+
+// Перевести таблицу в фиксированную раскладку, закрепив подобранные по содержимому ширины.
+function freezeWidths() {
+  const t = table();
+  if (t.dataset.fixed === '1') return;
+  const w = ths().map(th => th.getBoundingClientRect().width);
+  t.style.tableLayout = 'fixed';
+  t.style.width = Math.round(w.reduce((a, b) => a + b, 0)) + 'px';
+  ths().forEach((th, i) => { th.style.width = w[i] + 'px'; });
+  t.dataset.fixed = '1';
+}
+
+// Ширины хранятся ПО КЛЮЧУ колонки (не по позиции) — тогда перестановка колонок их не сбивает.
+function restoreWidths() {
+  let w = null;
+  try { w = JSON.parse(localStorage.getItem(COLS_KEY) || 'null'); } catch (e) { w = null; }
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return;
+  const list = ths();
+  if (!list.every(th => w[th.dataset.col] > 0)) return;
+  const t = table();
+  t.style.tableLayout = 'fixed';
+  t.style.width = list.reduce((a, th) => a + w[th.dataset.col], 0) + 'px';
+  list.forEach(th => { th.style.width = w[th.dataset.col] + 'px'; });
+  t.dataset.fixed = '1';
+}
+
+// Сброс к ширине «по содержимому».
+function resetWidths() {
+  const t = table();
+  t.style.tableLayout = '';
+  t.style.width = '';
+  ths().forEach(th => { th.style.width = ''; });
+  delete t.dataset.fixed;
+  try { localStorage.removeItem(COLS_KEY); } catch (e) { /* ок */ }
+}
+
+let dragTh = null, dragX = 0, dragW = 0;
+
+function initGrips() {
+  for (const th of ths()) {
+    const g = document.createElement('span');
+    g.className = 'grip';
+    g.title = t('grip.width');
+    g.onmousedown = (e) => {
+      e.preventDefault();
+      freezeWidths();
+      dragTh = th; dragX = e.clientX; dragW = th.getBoundingClientRect().width;
+      document.body.style.userSelect = 'none';
+    };
+    g.ondblclick = (e) => { e.preventDefault(); resetWidths(); };
+    th.appendChild(g);
+  }
+
+  document.addEventListener('mousemove', (e) => {
+    if (!dragTh) return;
+    dragTh.style.width = Math.max(36, Math.round(dragW + e.clientX - dragX)) + 'px';
+    table().style.width = ths().reduce((a, th) => a + (parseFloat(th.style.width) || 0), 0) + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragTh) return;
+    dragTh = null;
+    document.body.style.userSelect = '';
+    saveWidths();
+  });
+}
+
+// --- порядок колонок: заголовки перетаскиваются, порядок запоминается -----------------
+const ORDER_KEY = 'sshjobs.colOrder';
+
+function saveOrder() {
+  try { localStorage.setItem(ORDER_KEY, JSON.stringify(colOrder())); } catch (e) { /* ок */ }
+}
+
+function restoreOrder() {
+  let keys = null;
+  try { keys = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { keys = null; }
+  if (!Array.isArray(keys)) return;
+
+  const head = table().querySelector('thead tr');
+  const cur = [...head.children];
+  if (keys.length !== cur.length) return;
+
+  const byKey = {};
+  for (const th of cur) { byKey[th.dataset.col] = th; }
+  if (!keys.every(k => byKey[k])) return;
+
+  keys.forEach(k => head.appendChild(byKey[k]));
+}
+
+// Переставляем колонку в ШАПКЕ во время перетаскивания — так видно, куда она встанет.
+// Тело таблицы при этом не трогаем: перестановка ячеек в каждой строке заставляет браузер
+// перерисовывать строки, а у выделенных строк (фон mark/sel) это видно как мерцание данных.
+// Строки синхронизируются один раз по отпусканию кнопки — renderRows() собирает их по порядку шапки.
+function moveColumn(from, to) {
+  if (from === to || from < 0 || to < 0) return;
+  dragMoved = true;   // это было перетаскивание колонки, а не клик по заголовку
+  const head = table().querySelector('thead tr');
+  const items = [...head.children];
+  if (from >= items.length || to >= items.length) return;
+  const el = items[from], ref = items[to];
+  head.insertBefore(el, from < to ? ref.nextSibling : ref);
+}
+
+let colDrag = null, dragMoved = false;   // colDrag — текущее перетаскивание колонки мышью
+const COL_DRAG_PX = 4;                   // порог в пикселях, после которого нажатие = перетаскивание
+
+// Стрелка сортировки в заголовке + клик по заголовку сортирует по этой колонке.
+function initHeaders() {
+  for (const th of ths()) {
+    const a = document.createElement('span');
+    a.className = 'arrow';
+    th.appendChild(a);
+    th.addEventListener('click', (e) => onHeaderClick(th.dataset.col, e));
+  }
+}
+
+// Перетаскивание колонок — на mousedown/mousemove/mouseup, а не на HTML5 drag-n-drop:
+// у нативного drag есть «призрак» перетаскивания и автопрокрутка у краёв списка, а перестановка
+// на каждый dragover заставляет таблицу мерцать. Здесь двигаем ровно в момент смены колонки.
+function initColumnDrag() {
+  for (const th of ths()) {
+    th.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target.classList && e.target.classList.contains('grip')) return;   // это правка ширины
+      dragMoved = false;
+      colDrag = { th, x: e.clientX, y: e.clientY, moved: false };
+    });
+  }
+
+  // Индекс вставки: сколько НЕперетаскиваемых колонок центрировано левее курсора.
+  // Считаем по центрам, а не по «в какую колонку попал курсор»: у колонок разная ширина, и после
+  // перестановки их границы сдвигаются — правило «по попаданию» тогда зацикливает перестановку
+  // (колонки мигают туда-сюда, пока курсор стоит у границы — у сплиттера).
+  const insertIndex = (x) => {
+    let idx = 0;
+    for (const th of ths()) {
+      if (th === colDrag.th) continue;
+      const r = th.getBoundingClientRect();
+      if (x > r.left + r.width / 2) idx++;
+    }
+    return idx;
+  };
+
+  document.addEventListener('mousemove', (e) => {
+    if (!colDrag) return;
+    if (!colDrag.moved) {
+      if (Math.abs(e.clientX - colDrag.x) < COL_DRAG_PX && Math.abs(e.clientY - colDrag.y) < COL_DRAG_PX) return;
+      colDrag.moved = true;
+      dragMoved = true;                              // клик по заголовку после протяжки не сортирует
+      colDrag.th.classList.add('dragging');
+      document.body.classList.add('col-dragging');   // отключает прокрутку списка
+      document.body.style.userSelect = 'none';
+    }
+    const from = ths().indexOf(colDrag.th);
+    const to = insertIndex(e.clientX);
+    if (to !== from) { moveColumn(from, to); }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!colDrag) return;
+    const moved = colDrag.moved;
+    colDrag.th.classList.remove('dragging');
+    colDrag = null;
+    document.body.classList.remove('col-dragging');
+    document.body.style.userSelect = '';
+    if (moved) { saveOrder(); renderRows(); }   // синхронизируем данные, накопившиеся за перетаскивание
+  });
+
+  // Пока тянем колонку — колесо/тачпад список не прокручивают.
+  document.addEventListener('wheel', (e) => {
+    if (colDrag && colDrag.moved) e.preventDefault();
+  }, { passive: false });
+}
+
+// --- сплиттер между списком команд и просмотром -------------------------------------
+const LIST_KEY = 'sshjobs.listH';
+let dragSplit = false, splitY = 0, splitH = 0;
+
+function restoreListHeight() {
+  try {
+    const h = localStorage.getItem(LIST_KEY);
+    if (h && /^\d+px$/.test(h)) { $('list').style.height = h; }
+  } catch (e) { /* приватный режим — не критично */ }
+}
+
+function initSplitter() {
+  const s = $('split'), list = $('list');
+
+  s.onmousedown = (e) => {
+    e.preventDefault();
+    dragSplit = true; splitY = e.clientY; splitH = list.getBoundingClientRect().height;
+    document.body.style.userSelect = 'none';
+  };
+
+  // Двойной клик — снова треть экрана.
+  s.ondblclick = () => {
+    list.style.height = '';
+    try { localStorage.removeItem(LIST_KEY); } catch (e) { /* ок */ }
+  };
+
+  document.addEventListener('mousemove', (e) => {
+    if (!dragSplit) return;
+    list.style.height = Math.max(40, Math.round(splitH + e.clientY - splitY)) + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragSplit) return;
+    dragSplit = false;
+    document.body.style.userSelect = '';
+    try { localStorage.setItem(LIST_KEY, list.style.height); } catch (e) { /* ок */ }
+  });
+}
+
+// --- выделение строк на удаление -------------------------------------------------
+// Запущенную команду удалить нельзя, поэтому она в выделение не попадает.
+function isDeletable(id) {
+  const j = jobsById[id];
+  return !!j && j.state !== 'running';
+}
+
+function applyMarks() {
+  for (const tr of document.querySelectorAll('tr.j')) {
+    tr.classList.toggle('mark', marked.has(tr.dataset.id));
+  }
+  const b = $('del');
+  b.textContent = t('button.delete', { count: marked.size });
+  b.disabled = marked.size === 0;
+}
+
+// Подсветка активной строки (синий фон, класс sel) — отдельно от выделения на удаление (mark).
+// Переключается сразу при выборе, а не на очередном renderRows (иначе подсветка «залипала» до 2 с).
+function applySel() {
+  for (const tr of document.querySelectorAll('tr.j')) {
+    tr.classList.toggle('sel', tr.dataset.id === sel);
+  }
+}
+
+// Диапазон: выделение пересчитывается от «базового» набора (того, что был при постановке опорной
+// строки), поэтому при движении обратно или сужении диапазона строки снимаются, а не копятся.
+function markRange(fromId, toId) {
+  const a = order.indexOf(fromId), b = order.indexOf(toId);
+  if (a < 0 || b < 0) return;
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  marked = new Set(rangeBase);
+  for (let i = lo; i <= hi; i++) { if (isDeletable(order[i])) marked.add(order[i]); }
+}
+
+// Клик — выделить одну строку (и открыть её лог), Ctrl — добавить/снять, Shift — диапазон.
+function onRowClick(id, e) {
+  if (rowDragMoved) { rowDragMoved = false; return; }   // это была протяжка выделения, а не клик
+  if (e.shiftKey && anchor) {
+    markRange(anchor, id);
+  } else if (e.ctrlKey || e.metaKey) {
+    if (marked.has(id)) marked.delete(id); else if (isDeletable(id)) marked.add(id);
+    anchor = id;
+    rangeBase = new Set(marked);
+  } else {
+    marked.clear();
+    if (isDeletable(id)) marked.add(id);
+    anchor = id;
+    rangeBase = new Set(marked);
+    applyMarks();
+    pick(id);
+    return;
+  }
+  applyMarks();
+}
+
+// --- выделение строк протяжкой мыши (левая кнопка) --------------------------------
+// Shift+клик даёт диапазон, но удобнее зажать левую кнопку на строке и протянуть до нужной:
+// выделяются все строки между ними. Ctrl/Cmd при протяжке — добавить к прежнему выделению.
+let rowDrag = null, rowDragMoved = false;
+const ROW_DRAG_PX = 4;
+
+function rangeIds(fromId, toId) {
+  const a = order.indexOf(fromId), b = order.indexOf(toId);
+  if (a < 0 || b < 0) return [];
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  return order.slice(lo, hi + 1);
+}
+
+function selectRange(fromId, toId, add) {
+  if (!add) marked.clear();
+  for (const id of rangeIds(fromId, toId)) { if (isDeletable(id)) marked.add(id); }
+  rangeBase = new Set(marked);
+  applyMarks();
+}
+
+function onRowMouseDown(id, e) {
+  if (e.button !== 0) return;
+  rowDragMoved = false;
+  rowDrag = { fromId: id, x: e.clientX, y: e.clientY, moved: false, add: e.ctrlKey || e.metaKey };
+}
+
+// Строка под курсором — для протяжки выделения.
+function rowUnder(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return el && el.closest ? el.closest('tr.j') : null;
+}
+
+function initRowDrag() {
+  document.addEventListener('mousemove', (e) => {
+    if (!rowDrag) return;
+    if (!rowDrag.moved) {
+      if (Math.abs(e.clientX - rowDrag.x) < ROW_DRAG_PX && Math.abs(e.clientY - rowDrag.y) < ROW_DRAG_PX) return;
+      rowDrag.moved = true;
+      document.body.style.userSelect = 'none';
+    }
+    const tr = rowUnder(e.clientX, e.clientY);
+    if (tr) { selectRange(rowDrag.fromId, tr.dataset.id, rowDrag.add); }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!rowDrag) return;
+    if (rowDrag.moved) { rowDragMoved = true; anchor = rowDrag.fromId; }
+    rowDrag = null;
+    document.body.style.userSelect = '';
+  });
+}
+
+// Прокрутка списка так, чтобы строка была видна ЦЕЛИКОМ и не пряталась за закреплённой шапкой:
+// scrollIntoView ставит её вплотную к верху контейнера — а там лежит шапка (position: sticky).
+function revealRow(tr) {
+  const list = $('list');
+  const head = table().querySelector('thead');
+  const headH = head ? head.getBoundingClientRect().height : 0;
+  const lr = list.getBoundingClientRect(), r = tr.getBoundingClientRect();
+  if (r.top < lr.top + headH) { list.scrollTop -= (lr.top + headH) - r.top; }
+  else if (r.bottom > lr.bottom) { list.scrollTop += r.bottom - lr.bottom; }
+}
+
+// --- навигация по строкам стрелками ------------------------------------------------
+// ↑/↓ переключают активную строку (синий фон + её лог), Shift — растягивают выделение от опорной
+// строки, Ctrl/Cmd — добавляют/снимают одну строку. Ровно как клики мышью по строке.
+function moveActive(delta, e) {
+  if (!order.length) return;
+  let i = order.indexOf(sel);
+  if (i < 0) { i = delta > 0 ? -1 : order.length; }   // строка ещё не выбрана — стартуем с края
+  const id = order[Math.max(0, Math.min(order.length - 1, i + delta))];
+  if (id === sel) return;                              // упёрлись в край — двигать некуда
+
+  if (e.shiftKey && anchor) {
+    markRange(anchor, id);                              // диапазон от опорной строки, как Shift+клик
+  } else if (e.ctrlKey || e.metaKey) {
+    if (marked.has(id)) { marked.delete(id); } else if (isDeletable(id)) { marked.add(id); }
+    anchor = id;
+    rangeBase = new Set(marked);
+  } else {
+    marked.clear();
+    if (isDeletable(id)) { marked.add(id); }
+    anchor = id;
+    rangeBase = new Set(marked);
+  }
+  applyMarks();
+  pick(id);                                             // активную строку двигаем и показываем её лог
+  const tr = document.querySelector('tr.j[data-id="' + id + '"]');
+  if (tr) { revealRow(tr); }
+}
+
+function initKeyboardNav() {
+  document.addEventListener('keydown', (e) => {
+    if (colDrag || rowDrag) return;                     // идёт перетаскивание — клавиши не мешаем
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+
+    // Delete — удалить выделенные строки (то же, что кнопка «удалить выделенные»).
+    if (e.key === 'Delete') {
+      if (e.repeat || !marked.size) return;             // удержание не должно сыпать подтверждениями
+      e.preventDefault();
+      deleteMarked();
+      return;
+    }
+
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();                                 // стрелки не прокручивают список, а ходят по строкам
+    moveActive(e.key === 'ArrowDown' ? 1 : -1, e);
+  });
+}
+
+// Клик вне таблицы снимает выделение строк (щёлкнул по логу или пустому месту — выделение сброшено).
+// По таблице и по панели кнопок не снимаем: там свои действия (открыть лог, сортировка, удаление).
+function clearMarks() {
+  if (!marked.size) return;
+  marked.clear();
+  rangeBase.clear();
+  anchor = null;
+  applyMarks();
+}
+
+document.addEventListener('click', (e) => {
+  if (rowDragMoved) { rowDragMoved = false; return; }   // это конец протяжки выделения, а не клик
+  if (e.target && e.target.closest && e.target.closest('table, header')) return;
+  clearMarks();
+});
+
+// Прокрутку держим на том краю, где пользователь и был: внизу — у низа, вверху — у верха.
+function listAtTop() {
+  return $('list').scrollTop <= 0;
+}
+
+function listAtBottom() {
+  const l = $('list');
+  return l.scrollTop + l.clientHeight >= l.scrollHeight - 8;
+}
+
+function listScrollToBottom() {
+  const l = $('list');
+  l.scrollTop = l.scrollHeight;
+}
+
+let jobs = [];
+
+let statusKey = null, statusParams = null;
+
+function setStatus(key, params) {
+  statusKey = key;
+  statusParams = params || null;
+  renderStatus();
+}
+
+function renderStatus() {
+  if (statusKey) { $('status').textContent = t(statusKey, statusParams); }
+}
+
+async function loadJobs() {
+  try {
+    jobs = await (await fetch('/api/jobs')).json();
+    $('count').textContent = '(' + jobs.length + ')';
+    if (colDrag && colDrag.moved) return;   // во время перетаскивания колонки таблицу не пересобираем
+    renderRows();
+  } catch (e) {
+    setStatus('status.noService');
+  }
+}
+
+function renderRows() {
+  const list = sortList(jobs);
+  const wasTop = listAtTop(), wasBottom = listAtBottom();
+  sizes = {}; jobsById = {};
+  for (const j of list) { sizes[j.id] = j.log; jobsById[j.id] = j; }
+  order = list.map(j => j.id);
+  $('rows').innerHTML = list.map(j =>
+    '<tr class="j' + (j.id === sel ? ' sel' : '') + (marked.has(j.id) ? ' mark' : '') + '" data-id="' + j.id + '">' +
+    colOrder().map(k => CELL[k](j)).join('') + '</tr>').join('');
+  for (const tr of document.querySelectorAll('tr.j')) {
+    tr.onclick = (e) => onRowClick(tr.dataset.id, e);
+    tr.onmousedown = (e) => onRowMouseDown(tr.dataset.id, e);
+  }
+  applyMarks();
+  if (wasBottom) { listScrollToBottom(); }
+  else if (wasTop) { $('list').scrollTop = 0; }
+}
+
+// Ячейка каждой колонки: строки собираются в ТЕКУЩЕМ порядке колонок (его можно менять
+// перетаскиванием заголовков), поэтому порядок задаётся шапкой, а не шаблоном строки.
+const CELL = {
+  name:  j => '<td><span class="name">' + (j.name || j.id) + '</span>' +
+              (j.name ? '<br><span class="id">' + j.id + '</span>' : '') + '</td>',
+  time:  j => '<td class="time">' + fmtStart(j.startedUtc) + '<span class="dur">' + fmtDur(durationOf(j)) + '</span></td>',
+  state: j => '<td class="' + j.state + '">' + stateLabel(j.state) + '</td>',
+  rc:    j => '<td>' + (j.rc === null ? '' : j.rc) + '</td>',
+  pid:   j => '<td>' + (j.pid === null ? '' : j.pid) + '</td>',
+  log:   j => '<td>' + j.log + '<span class="unit" title="' + t('log.byteTitle') + '">&nbsp;' + t('log.byteUnit') + '</span></td>',
+};
+
+function colOrder() {
+  return ths().map(th => th.dataset.col);
+}
+
+// --- сортировка: клик по заголовку, повторный клик меняет направление -----------------
+const SORT_KEY = 'sshjobs.sort';
+let sortKey = null, sortDir = 'asc';
+
+const SORTVAL = {
+  name:  j => (j.name || j.id).toLowerCase(),
+  time:  j => j.startedUtc || '',        // ISO в UTC — сравнивается как строка, хронологически
+  state: j => j.state,
+  rc:    j => (j.rc === null ? -1 : j.rc),
+  pid:   j => (j.pid === null ? -1 : j.pid),
+  log:   j => j.log,
+};
+
+function sortList(list) {
+  const val = SORTVAL[sortKey];
+  if (!val) return list;                 // ключа нет — порядок сервера (по id)
+  const dir = sortDir === 'desc' ? -1 : 1;
+  return list.slice().sort((a, b) => {
+    const x = val(a), y = val(b);
+    let c = (typeof x === 'number' && typeof y === 'number')
+      ? x - y
+      : String(x).localeCompare(String(y), I18N.locale());
+    if (c === 0) { c = a.id.localeCompare(b.id); }   // одинаковые значения — по id, чтобы порядок не «дрожал»
+    return c * dir;
+  });
+}
+
+function saveSort() {
+  try { localStorage.setItem(SORT_KEY, JSON.stringify({ key: sortKey, dir: sortDir })); } catch (e) { /* ок */ }
+}
+
+function restoreSort() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SORT_KEY) || 'null'); } catch (e) { s = null; }
+  if (!s || typeof s !== 'object') return;
+  if (!(s.key === null || SORTVAL[s.key]) || (s.dir !== 'asc' && s.dir !== 'desc')) return;
+  sortKey = s.key;
+  sortDir = s.dir;
+}
+
+function applySortMarks() {
+  for (const th of ths()) {
+    const on = th.dataset.col === sortKey;
+    const arrow = th.querySelector('.arrow');
+    if (arrow) { arrow.textContent = on ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''; }
+    th.classList.toggle('sorted', on);
+  }
+}
+
+function onHeaderClick(col, e) {
+  if (!col || dragMoved) { dragMoved = false; return; }
+  if (e.target && e.target.classList && e.target.classList.contains('grip')) return;   // это была правка ширины
+  if (sortKey === col) { sortDir = sortDir === 'asc' ? 'desc' : 'asc'; }
+  else { sortKey = col; sortDir = 'asc'; }
+  saveSort();
+  applySortMarks();
+  renderRows();
+}
+
+async function pick(id) {
+  if (id === sel) return;
+  sel = id; atBottom = true; pending = '';
+  applySel();   // синий фон переключаем сразу, не дожидаясь renderRows (до 2 с)
+
+  // Открываем ХВОСТ лога, а не начало: у большой команды начало — это давно прошедшее,
+  // а качать мегабайты с нуля долго и бессмысленно.
+  const total = sizes[id] || 0;
+  const back = 128 * 1024;
+  cursor = total > back ? total - back : 0;
+
+  clearLog();
+  $('cmd').innerHTML = '<span class="meta">' + t('cmd.loading') + '</span>';
+  tail();   // лог тянем сразу, не ждём очередного тика опроса — иначе при переключении видна задержка
+  await showMeta(id);
+}
+
+// Описание команды: перерисовывается и при смене языка, поэтому вынесено из pick().
+async function showMeta(id) {
+  try {
+    const m = await (await fetch('/api/jobs/' + id + '/meta?lang=' + encodeURIComponent(I18N.language()))).json();
+    if (sel !== id) return;   // успели переключиться на другую строку — этот ответ уже не наш
+    const bits = [];
+    if (m.host) bits.push(m.host);
+    if (m.sudo) bits.push('sudo');
+    if (m.startedUtc) {
+      const dur = fmtDur(durationOf(jobsById[id] || {}));
+      bits.push(t('cmd.started') + ' ' + fmtStart(m.startedUtc) + (dur ? ' · ' + dur : ''));
+    }
+    const total = sizes[id] || 0;
+    if (cursor > 0) {
+      bits.push(t('cmd.window', { shown: Math.round((total - cursor) / 1024), total: Math.round(total / 1024) }));
+    }
+    $('cmd').innerHTML =
+      '<span class="meta">' + (m.name ? m.name + ' · ' : '') + bits.join(' · ') + '</span>' +
+      '<div class="cmdtext" id="cmdtext">' + escapeHtml(m.command || t('cmd.notRecorded')) + '</div>' +
+      '<button class="more" id="more" style="display:none">' + t('cmd.showAll') + '</button>';
+    // Кнопка нужна только если текст не поместился в свёрнутый вид.
+    const ct = $('cmdtext');
+    if (ct.scrollHeight > ct.clientHeight + 1) { $('more').style.display = ''; }
+  } catch (e) {
+    if (sel === id) $('cmd').innerHTML = '<span class="meta">' + t('cmd.unavailable') + '</span>';
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Свернуть/развернуть текст команды.
+function toggleCmd() {
+  const ct = $('cmdtext');
+  if (!ct) return;
+  const full = ct.classList.toggle('full');
+  $('more').textContent = full ? t('cmd.collapse') : t('cmd.showAll');
+}
+
+// id запроса, который сейчас в полёте: не допускаем двух параллельных опросов ОДНОЙ строки с одним
+// курсором (иначе в лог попадут дубли). Ответы для уже не выбранной строки просто отбрасываем —
+// так при быстром переключении новый лог тянется сразу, не дожидаясь ответа по прежней строке.
+let tailInFlight = null;
+
+async function tail() {
+  if (!sel || tailInFlight === sel) return;
+  // Лог завершённой команды не меняется: пока курсор совпадает с размером из списка,
+  // повторять SSH-запрос незачем. Список обновляется раз в 2 с и принесёт новый размер.
+  const j = jobsById[sel];
+  if (j && j.state !== 'running' && cursor === (j.log || 0)) return;
+  const id = sel, off = cursor;
+  tailInFlight = id;
+  try {
+    const d = await (await fetch('/api/jobs/' + id + '/tail?offset=' + off)).json();
+    if (sel !== id) return;   // переключились на другую строку — этот ответ уже не наш
+    if (d.reset) {
+      // Лог обрезали (см. logMaxBytes) — курсор устарел, показываем заново с начала.
+      pending = '';
+      clearLog();
+    }
+    if (d.text) {
+      pending += d.text;
+      const p = $('log');
+      const wasAtBottom = atBottom;
+      let i;
+      while ((i = pending.indexOf('\n')) >= 0) {
+        const line = completeLine(pending.slice(0, i));
+        pending = pending.slice(i + 1);
+        appendLogLine(line);
+      }
+      $('live').textContent = segment(pending);
+      if (wasAtBottom) p.scrollTop = p.scrollHeight;
+    }
+    cursor = d.nextOffset;
+    setStatus('status.bytes', { cursor: cursor, total: d.total });
+  } catch (e) {
+    if (sel === id) setStatus('status.logUnavailable');
+  } finally {
+    if (tailInFlight === id) tailInFlight = null;
+  }
+}
+
+// Пауза — только на автопрокрутку: опрос продолжается всегда, иначе лог «замирает» под курсором.
+$('log').onscroll = () => {
+  const p = $('log');
+  atBottom = p.scrollTop + p.clientHeight >= p.scrollHeight - 40;
+};
+
+$('clean').onclick = async () => {
+  if (!confirm(t('confirm.cleanup'))) return;
+  try {
+    // olderThanHours=0 — «все завершённые»; без параметра сервер применил бы retentionHours (24 ч),
+    // и свежие команды просто остались бы на месте.
+    const r = await (await fetch('/api/jobs/cleanup?olderThanHours=0', { method: 'POST' })).json();
+    setStatus('status.cleanup', {
+      removed: r.removed,
+      kept: r.kept,
+      failedPart: r.failed ? t('status.failedPart', { failed: r.failed }) : '',
+    });
+    await loadJobs();
+    if (sel && !document.querySelector('tr.j[data-id="' + sel + '"]')) {
+      sel = null; cursor = 0; pending = '';
+      clearLog();
+      $('cmd').textContent = t('cmd.pick');
+    }
+  } catch (e) {
+    setStatus('status.cleanupFailed');
+  }
+};
+
+// Делегированный клик: описание команды перерисовывается целиком, поэтому слушаем на контейнере.
+$('cmd').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'more') { toggleCmd(); }
+});
+
+// Удаление ТОЛЬКО выделенных строк (не всех завершённых): кнопка «удалить выделенные» и клавиша Delete.
+async function deleteMarked() {
+  const ids = [...marked];
+  if (!ids.length) return;
+  if (!confirm(t('confirm.delete', { count: ids.length }))) return;
+  try {
+    const r = await (await fetch('/api/jobs/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: ids }),
+    })).json();
+    setStatus('status.deleted', {
+      removed: r.removed,
+      kept: r.kept,
+      failedPart: r.failed ? t('status.failedPart', { failed: r.failed }) : '',
+    });
+    marked.clear();
+    rangeBase.clear();
+    anchor = null;
+    await loadJobs();
+    if (sel && !document.querySelector('tr.j[data-id="' + sel + '"]')) {
+      sel = null; cursor = 0; pending = '';
+      clearLog();
+      $('cmd').textContent = t('cmd.pick');
+    }
+    applyMarks();
+  } catch (e) {
+    setStatus('status.deleteFailed');
+  }
+}
+
+$('del').onclick = deleteMarked;
+
+let cfg = null;
+
+function renderConfig() {
+  if (!cfg) return;
+  $('cfg').textContent = t('config.summary', {
+    retention: cfg.retentionHours,
+    interval: cfg.cleanupIntervalMinutes,
+    stateDir: cfg.stateDir,
+  });
+}
+
+async function loadConfig() {
+  try {
+    cfg = await (await fetch('/api/config')).json();
+    document.title = cfg.project + ' — sshjobs';
+    $('brand').textContent = cfg.project + ' — sshjobs';
+    $('brand').title = cfg.basePath;
+    renderConfig();
+  } catch (e) { /* не критично */ }
+}
+
+// Состояние показываем словом на языке страницы; неизвестное значение — как пришло с сервера.
+function stateLabel(state) {
+  const key = 'state.' + state;
+  return I18N.has(key) ? t(key) : state;
+}
+
+function applyLanguageToDom() {
+  const b = $('lang');
+  b.textContent = I18N.language().toUpperCase();
+  b.title = t('header.lang.toggle');
+  b.setAttribute('aria-label', t('header.lang.aria'));
+}
+
+async function start() {
+  await I18N.load();
+  $('lang').addEventListener('click', () => I18N.toggle());
+  document.addEventListener('i18n:changed', async () => {
+    applyLanguageToDom();
+    document.querySelectorAll('.grip').forEach(g => { g.title = t('grip.width'); });
+    applyMarks();
+    renderStatus();
+    renderConfig();
+    renderRows();
+    if (sel) { await showMeta(sel); }
+  });
+
+  restoreOrder();
+  restoreWidths();
+  initGrips();
+  initColumnDrag();
+  restoreSort();
+  initHeaders();
+  applySortMarks();
+  restoreListHeight();
+  initSplitter();
+  initRowDrag();
+  initKeyboardNav();
+  applyLanguageToDom();
+  await loadConfig();
+  await loadJobs();
+  setInterval(loadJobs, 2000);
+  setInterval(tail, 1000);
+}
+
+start();
+</script>
+
+</body>
+</html>
