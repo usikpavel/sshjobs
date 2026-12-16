@@ -47,7 +47,7 @@ public static class CliApp
         };
         var port = new Option<int?>("--port", "-p")
         {
-            Description = "HTTP/MCP port (otherwise SSHJOBS_PORT or 9222).",
+            Description = "HTTP/MCP port (otherwise SSHJOBS_PORT or 9179).",
         };
         var exitWith = new Option<int?>("--exit-with")
         {

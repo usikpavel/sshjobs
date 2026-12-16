@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Renci.SshNet.Common;
 using SshJobs.Features.Ssh;
 
 namespace SshJobs.Features.Jobs;
@@ -11,12 +13,14 @@ namespace SshJobs.Features.Jobs;
 public sealed class JobStore
 {
     private readonly SshExecutor _ssh;
+    private readonly ILogger<JobStore>? _log;
     private readonly LinuxJobsBackend _linux;
     private readonly WindowsJobsBackend _windows;
 
-    public JobStore(SshExecutor ssh)
+    public JobStore(SshExecutor ssh, ILogger<JobStore>? log = null)
     {
         _ssh = ssh;
+        _log = log;
         _linux = new LinuxJobsBackend(ssh);
         _windows = new WindowsJobsBackend(ssh);
     }
@@ -34,7 +38,23 @@ public sealed class JobStore
     public string? Meta(string? host, string id) => BackendFor(host).Meta(host, id);
 
     public JobInfo Start(string? host, string command, bool sudo = false, string? name = null)
-        => BackendFor(host).Start(host, command, sudo, name);
+    {
+        try
+        {
+            return BackendFor(host).Start(host, command, sudo, name);
+        }
+        catch (SshOperationTimeoutException ex)
+        {
+            // Под нагрузкой старт может не уложиться, а job — уже создаться: клиенту нужен
+            // понятный текст и совет проверить ssh_jobs, а не необработанное исключение (задача 036).
+            _log?.LogWarning(ex,
+                "sshjobs: start did not complete within {Seconds} s; the job may have been created",
+                _ssh.Config.StartTimeoutSeconds);
+            throw new InvalidOperationException(
+                $"start did not complete within {_ssh.Config.StartTimeoutSeconds} s " +
+                "(ssh did not respond or the job was not created); check ssh_jobs - the command may have been created", ex);
+        }
+    }
 
     public JobDigest Status(string? host, string id, int digestLines = 20, int? maxBytes = null)
         => BackendFor(host).Status(host, id, digestLines, maxBytes);

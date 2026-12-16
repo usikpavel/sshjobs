@@ -46,7 +46,7 @@ internal static class JobPaths
     {
         if (!IsSafeId(id))
         {
-            throw new ArgumentException($"Некорректный идентификатор команды: '{id}'");
+            throw new ArgumentException($"Invalid job id: '{id}'");
         }
     }
 }

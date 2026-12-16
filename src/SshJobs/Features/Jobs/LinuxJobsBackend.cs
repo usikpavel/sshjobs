@@ -247,7 +247,7 @@ internal sealed class LinuxJobsBackend(SshExecutor ssh) : IJobsBackend
             launch,
         ]);
 
-        var result = ssh.Run(host, script, 30_000, sudo ? ssh.ReadSudoPassword(host) : null);
+        var result = ssh.Run(host, script, ssh.Config.StartTimeoutMs, sudo ? ssh.ReadSudoPassword(host) : null);
         if (result.ExitCode != 0)
         {
             throw new InvalidOperationException($"Could not start the job: {result}");

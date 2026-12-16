@@ -49,6 +49,44 @@ public sealed class WindowsScriptExecutionTests
         }
     }
 
+    /// <summary>
+    /// Локализованные консольные программы (PostgreSQL) при перенаправленном stdout пишут
+    /// в ANSI-кодировке. run.ps1 должен декодировать её, а не OEM-кодировку консоли:
+    /// иначе кириллица сохраняется в лог как мохибейк CP1251→CP866.
+    /// </summary>
+    [Test]
+    public async Task RunScript_Decodes_Ansi_Output_Of_Native_Command()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var dir = CreateJobDir();
+        try
+        {
+            // Дочерний powershell.exe пишет байты системной ANSI-кодировки — как нативная
+            // программа, которая не знает про кодировку консоли PowerShell.
+            const string command =
+                "$b64 = [Convert]::ToBase64String([Text.Encoding]::Default.GetBytes('Файлы'))\n" +
+                "& powershell.exe -NoProfile -NonInteractive -Command \"`$b=[Convert]::FromBase64String('$b64'); " +
+                "[Console]::OpenStandardOutput().Write(`$b,0,`$b.Length)\"\n";
+            File.WriteAllText(Path.Combine(dir, "cmd.ps1"), command,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            File.WriteAllText(Path.Combine(dir, "run.ps1"), WindowsJobsBackend.BuildRunScript(1024 * 1024),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            _ = RunPowerShellFile(Path.Combine(dir, "run.ps1"), dir);
+            var log = File.ReadAllText(Path.Combine(dir, "log"), Encoding.UTF8);
+
+            await Assert.That(log).Contains("Файлы");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Test]
     public async Task RunScript_Reports_Parse_Error_As_Rc_1()
     {

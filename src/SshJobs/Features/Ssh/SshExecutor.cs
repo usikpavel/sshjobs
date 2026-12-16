@@ -36,8 +36,9 @@ public sealed record ExecResult(int ExitCode, string StdOut, string StdErr, bool
 /// <summary>
 /// Исполнитель команд на машине. Держит одно долгоживущее ssh-соединение на хост
 /// (у Windows-ssh мультиплексирования нет — проверено 12.10.2026).
+/// Не sealed: тесты подменяют <see cref="Run"/> и проверяют обработку таймаутов без сети.
 /// </summary>
-public sealed class SshExecutor(JobsConfig cfg, ILogger<SshExecutor>? log = null) : IDisposable
+public class SshExecutor(JobsConfig cfg, ILogger<SshExecutor>? log = null) : IDisposable
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, SshClient> _clients = new(StringComparer.OrdinalIgnoreCase);
@@ -78,7 +79,7 @@ public sealed class SshExecutor(JobsConfig cfg, ILogger<SshExecutor>? log = null
     /// WMI-процессы запущенных команд наследуют канал sshd, поэтому `Start` и изменяющие
     /// операции обязаны идти на свежем соединении (см. комментарий ниже).
     /// </param>
-    public ExecResult Run(
+    public virtual ExecResult Run(
         string? host,
         string command,
         int timeoutMs = 120_000,

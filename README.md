@@ -133,8 +133,8 @@ passphrase to stdout), `passphraseFile`, `knownHostsFile`, `sudoPasswordFile`, `
 sshjobs
 ```
 
-The process is the service: MCP endpoint at `http://127.0.0.1:9222/mcp`, dashboard at
-`http://127.0.0.1:9222/`. It listens on loopback only. Options: `--port` / `SSHJOBS_PORT`,
+The process is the service: MCP endpoint at `http://127.0.0.1:9179/mcp`, dashboard at
+`http://127.0.0.1:9179/`. It listens on loopback only. Options: `--port` / `SSHJOBS_PORT`,
 `--config`, `--exit-with <pid>` (stop with a parent process), `--mcp-config <path>` (self-nudge file).
 
 MCP client entry:
@@ -142,7 +142,7 @@ MCP client entry:
 ```json
 {
   "mcpServers": {
-    "sshjobs": { "url": "http://127.0.0.1:9222/mcp" }
+    "sshjobs": { "url": "http://127.0.0.1:9179/mcp" }
   }
 }
 ```

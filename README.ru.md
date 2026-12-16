@@ -132,7 +132,7 @@ dotnet tool run sshjobs --version
 sshjobs
 ```
 
-Процесс и есть сервис: MCP-эндпоинт `http://127.0.0.1:9222/mcp`, панель `http://127.0.0.1:9222/`.
+Процесс и есть сервис: MCP-эндпоинт `http://127.0.0.1:9179/mcp`, панель `http://127.0.0.1:9179/`.
 Слушает только петлевой интерфейс. Опции: `--port` / `SSHJOBS_PORT`, `--config`, `--exit-with <pid>`
 (завершиться вместе с родительским процессом), `--mcp-config <путь>` (файл self-nudge).
 
@@ -141,7 +141,7 @@ sshjobs
 ```json
 {
   "mcpServers": {
-    "sshjobs": { "url": "http://127.0.0.1:9222/mcp" }
+    "sshjobs": { "url": "http://127.0.0.1:9179/mcp" }
   }
 }
 ```

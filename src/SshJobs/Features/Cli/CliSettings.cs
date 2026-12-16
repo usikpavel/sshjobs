@@ -10,7 +10,7 @@ namespace SshJobs.Features.Cli;
 /// </summary>
 public static class CliSettings
 {
-    public const int DefaultPort = 9222;
+    public const int DefaultPort = 9179;
 
     /// <summary>Путь по умолчанию: ~/.sshjobs/hosts.json.</summary>
     public static string DefaultConfigPath

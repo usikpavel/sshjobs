@@ -75,7 +75,7 @@ internal sealed class WindowsJobsBackend(SshExecutor ssh) : IJobsBackend
         var runScript = BuildRunScript(ssh.Config.LogMaxBytes);
         var script = BuildStartScript(dir, command, meta, runScript);
 
-        var result = ssh.Run(host, script, 30_000);
+        var result = ssh.Run(host, script, ssh.Config.StartTimeoutMs);
         if (result.ExitCode != 0)
         {
             throw new InvalidOperationException($"Could not start the job: {result}");
@@ -534,6 +534,10 @@ internal sealed class WindowsJobsBackend(SshExecutor ssh) : IJobsBackend
     /// </summary>
     internal static string BuildRunScript(long maxBytes) => """
         param([string]$JobDir)
+        # Сторонние программы при перенаправленном stdout пишут в ANSI-кодировке (CP1251 на
+        # русской Windows), а новый процесс run.ps1 по умолчанию декодирует их OEM-кодировкой
+        # консоли (CP866). Без этой строки кириллица превращается в мохибейк.
+        [Console]::OutputEncoding = [Text.Encoding]::Default
         $ErrorActionPreference = 'Continue'
         $ProgressPreference = 'SilentlyContinue'
         $utf8 = New-Object System.Text.UTF8Encoding($false)

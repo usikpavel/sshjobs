@@ -12,7 +12,7 @@ public sealed class JobJanitor(JobStore jobs, JobsConfig cfg, ILogger<JobJanitor
     {
         if (cfg.RetentionHours <= 0)
         {
-            log.LogInformation("janitor: автоочистка выключена (retentionHours = 0)");
+            log.LogInformation("janitor: auto-cleanup is off (retentionHours = 0)");
             return;
         }
 
@@ -35,7 +35,7 @@ public sealed class JobJanitor(JobStore jobs, JobsConfig cfg, ILogger<JobJanitor
                 var r = jobs.Cleanup(null, cfg.RetentionHours);
                 if (r.Removed > 0)
                 {
-                    log.LogInformation("janitor: удалено команд {Removed}, оставлено {Kept}", r.Removed, r.Kept);
+                    log.LogInformation("janitor: removed {Removed} jobs, kept {Kept}", r.Removed, r.Kept);
                 }
             }
             catch (Exception ex)

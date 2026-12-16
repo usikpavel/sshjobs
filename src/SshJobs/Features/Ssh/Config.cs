@@ -65,6 +65,16 @@ public sealed class JobsConfig
     /// </summary>
     public bool LogCollapseCr { get; set; } = true;
 
+    /// <summary>
+    /// Таймаут старта команды (создание job), секунд: один для `ssh_exec` и `ssh_start`.
+    /// Под нагрузкой WMI `Win32_Process.Create` и `powershell.exe` не укладывались в 30 с
+    /// (задача 036); 90 с — запас в пределах клиентских 240 с.
+    /// </summary>
+    public int StartTimeoutSeconds { get; set; } = 90;
+
+    /// <summary>Таймаут старта в миллисекундах — значение для `SshExecutor.Run`.</summary>
+    public int StartTimeoutMs => Math.Max(1, StartTimeoutSeconds) * 1000;
+
     /// <summary>Как часто запускать автоочистку, минут.</summary>
     public int CleanupIntervalMinutes { get; set; } = 2;
 
