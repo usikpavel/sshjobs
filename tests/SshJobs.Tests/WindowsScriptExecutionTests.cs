@@ -239,40 +239,33 @@ public sealed class WindowsScriptExecutionTests
             return;
         }
 
-        const string marker = "-EncodedCommand ";
-        var commandLine = SshExecutor.WindowsCommandLine;
-        var encoded = commandLine[(commandLine.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes("cmd /c echo hello; exit 7"));
-
-        var psi = new ProcessStartInfo("powershell.exe")
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        psi.ArgumentList.Add("-NoProfile");
-        psi.ArgumentList.Add("-NonInteractive");
-        psi.ArgumentList.Add("-OutputFormat");
-        psi.ArgumentList.Add("Text");
-        psi.ArgumentList.Add("-ExecutionPolicy");
-        psi.ArgumentList.Add("Bypass");
-        psi.ArgumentList.Add("-EncodedCommand");
-        psi.ArgumentList.Add(encoded);
-
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("не удалось запустить powershell.exe");
-        await process.StandardInput.WriteAsync(payload);
-        process.StandardInput.Close();
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        var stdout = await stdoutTask;
-        var stderr = await stderrTask;
-        process.WaitForExit(60_000);
+        var (exitCode, stdout, stderr) = await RunBootstrap(payload);
 
         await Assert.That(stdout).Contains("hello");
         await Assert.That(stderr.Contains("CLIXML")).IsFalse();
-        await Assert.That(process.ExitCode).IsEqualTo(7);
+        await Assert.That(exitCode).IsEqualTo(7);
+    }
+
+    /// <summary>
+    /// Задача 76.1: двойные кавычки в скрипте доходят до PowerShell без искажений —
+    /// скрипт передаётся в stdin в base64, а не встраивается в командную строку.
+    /// </summary>
+    [Test]
+    public async Task Bootstrap_Keeps_Double_Quotes_In_Script()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const string script = "$state = 'Started'\n\"SITE=\" + $state";
+        var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(script));
+
+        var (exitCode, stdout, _) = await RunBootstrap(payload);
+
+        await Assert.That(stdout.Trim()).IsEqualTo("SITE=Started");
+        await Assert.That(exitCode).IsEqualTo(0);
     }
 
     [Test]
@@ -364,6 +357,41 @@ public sealed class WindowsScriptExecutionTests
         var dir = Path.Combine(Path.GetTempPath(), "sshjobs-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         return dir;
+    }
+
+    private static async Task<(int ExitCode, string StdOut, string StdErr)> RunBootstrap(string payload)
+    {
+        const string marker = "-EncodedCommand ";
+        var commandLine = SshExecutor.WindowsCommandLine;
+        var encoded = commandLine[(commandLine.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
+
+        var psi = new ProcessStartInfo("powershell.exe")
+        {
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        psi.ArgumentList.Add("-NoProfile");
+        psi.ArgumentList.Add("-NonInteractive");
+        psi.ArgumentList.Add("-OutputFormat");
+        psi.ArgumentList.Add("Text");
+        psi.ArgumentList.Add("-ExecutionPolicy");
+        psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-EncodedCommand");
+        psi.ArgumentList.Add(encoded);
+
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("не удалось запустить powershell.exe");
+        await process.StandardInput.WriteAsync(payload);
+        process.StandardInput.Close();
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        var stdout = await stdoutTask;
+        var stderr = await stderrTask;
+        process.WaitForExit(60_000);
+
+        return (process.ExitCode, stdout, stderr);
     }
 
     private static (int ExitCode, string StdOut) RunPowerShellFile(string scriptPath, params string[] arguments)

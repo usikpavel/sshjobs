@@ -53,6 +53,23 @@ public sealed class SshExecutorTests
         await Assert.That(decoded).IsEqualTo("Write-Output 'привет'");
     }
 
+    /// <summary>
+    /// Задача 76.1: команда с двойными кавычками уходит на Windows в base64-payload,
+    /// а не в командной строке; после декодирования текст обязан совпасть байт в байт.
+    /// </summary>
+    [Test]
+    public async Task BuildRemote_Windows_Keeps_Double_Quotes()
+    {
+        const string command = "Import-Module WebAdministration; \"SITE=\" + (Get-Website -Name 'tests.usikpavel.ru').State";
+
+        var (_, payload) = SshExecutor.BuildRemote(
+            new HostConfig { Platform = "windows" }, command, null);
+
+        var decoded = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload ?? ""));
+        await Assert.That(decoded).IsEqualTo(command);
+        await Assert.That(decoded).Contains("\"SITE=\"");
+    }
+
     [Test]
     public async Task BuildRemote_Windows_Rejects_Stdin()
     {
