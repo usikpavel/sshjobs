@@ -17,7 +17,7 @@ builds, deploys, backups, log tailing. It is a .NET tool with three faces:
 - **CLI** — the same operations from a terminal, including one-shot `exec`;
 - **dashboard** — a local page with the job list and a live log tail.
 
-[![sshjobs dashboard](assets/sshjobs-ui.png)](assets/sshjobs-ui.png)
+[![sshjobs dashboard](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.0/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.0/assets/sshjobs-ui.png)
 
 *Click the image to open the full-size screenshot. It shows the dashboard with demo jobs.*
 
@@ -247,4 +247,4 @@ After updating a running service, restart it: the process keeps the old version.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.0/LICENSE).

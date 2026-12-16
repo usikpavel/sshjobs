@@ -17,7 +17,7 @@
 - **CLI** — те же операции из терминала, включая разовый `exec`;
 - **дашборд** — локальная страница со списком команд и живым хвостом лога.
 
-[![Дашборд sshjobs](assets/sshjobs-ui.png)](assets/sshjobs-ui.png)
+[![Дашборд sshjobs](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.0/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.0/assets/sshjobs-ui.png)
 
 *Нажмите на картинку, чтобы открыть скриншот целиком. Показан дашборд с демо-командами.*
 
@@ -245,4 +245,4 @@ dotnet tool uninstall -g SshJobs
 
 ## Лицензия
 
-MIT. См. [LICENSE](LICENSE).
+MIT. См. [LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.0/LICENSE).
