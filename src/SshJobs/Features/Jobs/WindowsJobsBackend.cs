@@ -8,7 +8,7 @@ namespace SshJobs.Features.Jobs;
 /// <summary>
 /// Windows-backend реестра команд: PowerShell, WMI Win32_Process.Create для detached-запуска,
 /// файлы в C:\ProgramData\sshjobs. Процесс переживает закрытие ssh-сессии: sshd убивает дерево
-/// своих детей, а WMI создаёт процесс вне его (проверено 03.12.2026 на vdswin2k22).
+/// своих детей, а WMI создаёт процесс вне его (проверено на реальном Windows-хосте).
 /// </summary>
 internal sealed class WindowsJobsBackend(SshExecutor ssh) : IJobsBackend
 {
@@ -17,7 +17,7 @@ internal sealed class WindowsJobsBackend(SshExecutor ssh) : IJobsBackend
     /// <summary>
     /// Живость команды: PID из pid-файла существует и его командная строка содержит каталог задачи.
     /// Второе условие отсекает переиспользованный PID. Get-CimInstance читает командную строку
-    /// и для процессов, запущенных от другого пользователя (RdpWorker — администратор).
+    /// и для процессов, запущенных от другого пользователя (пользователь с правами администратора).
     /// </summary>
     internal const string AliveFunction = """
         function Test-JobAlive([int]$ProcessId, [string]$Dir) {
@@ -327,7 +327,7 @@ internal sealed class WindowsJobsBackend(SshExecutor ssh) : IJobsBackend
 
     public string Kill(string? host, string id, bool sudo)
     {
-        // sudo на Windows нет: RdpWorker и так администратор, taskkill /T работает без элевации.
+        // sudo на Windows нет: пользователь и так администратор, taskkill /T работает без элевации.
         return ssh.Run(host, BuildKillScript(Dir(host, id)), 30_000).StdOut.Trim();
     }
 

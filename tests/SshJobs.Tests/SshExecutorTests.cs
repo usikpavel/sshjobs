@@ -13,18 +13,18 @@ public sealed class SshExecutorTests
     [Test]
     public async Task ConnectionKey_Differs_By_User()
     {
-        var pafnuty = new HostConfig { Host = "192.168.2.11", Port = 22, User = "pafnuty" };
-        var winborg = new HostConfig { Host = "192.168.2.11", Port = 22, User = "winborg" };
+        var alice = new HostConfig { Host = "192.0.2.11", Port = 22, User = "alice" };
+        var bob = new HostConfig { Host = "192.0.2.11", Port = 22, User = "bob" };
 
-        await Assert.That(SshExecutor.ConnectionKey(pafnuty))
-            .IsNotEqualTo(SshExecutor.ConnectionKey(winborg));
+        await Assert.That(SshExecutor.ConnectionKey(alice))
+            .IsNotEqualTo(SshExecutor.ConnectionKey(bob));
     }
 
     [Test]
     public async Task ConnectionKey_Same_For_Same_User_Host_Port()
     {
-        var a = new HostConfig { Host = "192.168.2.11", Port = 22, User = "pafnuty" };
-        var b = new HostConfig { Host = "192.168.2.11", Port = 22, User = "pafnuty" };
+        var a = new HostConfig { Host = "192.0.2.11", Port = 22, User = "alice" };
+        var b = new HostConfig { Host = "192.0.2.11", Port = 22, User = "alice" };
 
         await Assert.That(SshExecutor.ConnectionKey(a))
             .IsEqualTo(SshExecutor.ConnectionKey(b));
