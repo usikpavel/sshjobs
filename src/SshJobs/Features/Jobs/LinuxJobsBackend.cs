@@ -386,7 +386,7 @@ internal sealed class LinuxJobsBackend(SshExecutor ssh) : IJobsBackend
             $"d={Q(dir)}",
             "f=\"$d/log\"",
             "[ -f \"$f\" ] || { echo 'no log'; exit 0; }",
-            $"grep {flags} -- {Q(pattern)} \"$f\" 2>/dev/null | head -n {maxMatches} || echo '{JobText.NoMatches}'",
+            $"grep {flags} -m {Math.Max(1, maxMatches)} -- {Q(pattern)} \"$f\" 2>/dev/null || echo '{JobText.NoMatches}'",
         ]);
     }
 

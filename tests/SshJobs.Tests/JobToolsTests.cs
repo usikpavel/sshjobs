@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SshJobs.Features.Jobs;
 using SshJobs.Features.Mcp;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -68,5 +69,14 @@ public sealed class JobToolsTests
 
         await Assert.That(sw.ElapsedMilliseconds).IsGreaterThanOrEqualTo(100);
         await Assert.That(sw.ElapsedMilliseconds).IsLessThan(3000);
+    }
+
+    [Test]
+    public async Task IsMatch_Treats_Empty_And_Sentinel_As_No_Match()
+    {
+        await Assert.That(JobText.IsMatch(string.Empty)).IsFalse();
+        await Assert.That(JobText.IsMatch("  \n")).IsFalse();
+        await Assert.That(JobText.IsMatch(JobText.NoMatches)).IsFalse();
+        await Assert.That(JobText.IsMatch("2026-12-16 10:00:00 ERROR boom")).IsTrue();
     }
 }

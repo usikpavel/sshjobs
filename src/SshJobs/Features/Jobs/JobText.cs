@@ -8,6 +8,12 @@ internal static class JobText
     /// <summary>Ответ grep, когда совпадений нет: один и тот же в скриптах Linux и Windows и в проверке ssh_wait.</summary>
     public const string NoMatches = "(no matches)";
 
+    /// <summary>
+    /// Есть ли в ответе grep настоящее совпадение. Пустой ответ — тоже «нет совпадений»:
+    /// конвейер в старом скрипте Linux скрывал код grep и печатал пустоту (задача 76.2).
+    /// </summary>
+    public static bool IsMatch(string hits) => !string.IsNullOrWhiteSpace(hits) && !hits.Contains(NoMatches);
+
     public static (string Head, string Body) Split(string text, string marker)
     {
         var i = text.IndexOf(marker, StringComparison.Ordinal);

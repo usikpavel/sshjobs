@@ -186,7 +186,7 @@ public sealed class JobTools(SshExecutor ssh, JobStore jobs)
             if (!string.IsNullOrEmpty(until))
             {
                 var hits = jobs.Grep(host, jobId, until, 1);
-                if (!hits.Contains(JobText.NoMatches))
+                if (JobText.IsMatch(hits))
                 {
                     reason = "matched";
                     break;
