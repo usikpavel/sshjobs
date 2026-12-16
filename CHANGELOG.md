@@ -3,6 +3,10 @@
 ## 0.1.0 — 2026-12-16
 
 - First public release: MCP server, CLI and dashboard for long-running SSH jobs.
+- Windows commands with double quotes run verbatim: the script is passed to PowerShell through stdin in
+  base64, not embedded in the command line.
+- `ssh_wait` with `until` waits for a real match: an empty `grep` result is no longer treated as a match,
+  and `ssh_grep` returns `(no matches)` when the log has none.
 - Jobs survive the SSH session: `setsid` on Linux, WMI on Windows; state in `/var/tmp/sshjobs` or
   `C:\ProgramData\sshjobs`.
 - MCP tools: `ssh_exec`, `ssh_start`, `ssh_status`, `ssh_tail`, `ssh_head`, `ssh_grep`, `ssh_wait`,
