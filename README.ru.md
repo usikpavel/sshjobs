@@ -5,7 +5,7 @@
 <!-- mcp-name: io.github.usikpavel/sshjobs -->
 
 [![nuget](https://img.shields.io/nuget/v/SshJobs)](https://www.nuget.org/packages/SshJobs)
-![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux-blue)
+![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20macOS-blue)
 [![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/usikpavel/sshjobs/blob/v0.1.0/LICENSE)
 
 [English](https://github.com/usikpavel/sshjobs/blob/v0.1.0/README.md) | **Русский**
@@ -72,9 +72,10 @@ sshjobs exec --host build "systemctl status nginx"
 
 ## Требования
 
-- .NET 10 SDK или среда ASP.NET Core. Дашборд использует общую среду ASP.NET Core; в SDK она есть.
-- SSH-доступ к целевым хостам по ключу. Вход по паролю не поддерживается; пароль sudo, если нужен,
-  читается из файла.
+- .NET 10 SDK или среда ASP.NET Core на Windows, Linux или macOS. Дашборд использует общую среду
+  ASP.NET Core; в SDK она есть.
+- SSH-доступ к целевым хостам (Linux или Windows) по ключу. Вход по паролю не поддерживается;
+  пароль sudo, если нужен, читается из файла.
 - Каталог состояния с записью на каждом хосте: `/var/tmp/sshjobs` на Linux, `C:\ProgramData\sshjobs`
   на Windows.
 - `setsid` на Linux (обычно есть) и PowerShell 5.1+ на Windows.
@@ -150,8 +151,9 @@ dotnet tool run sshjobs --version
 | `hosts` | — | Карта `имя → хост` |
 
 Запись хоста: `host`, `port` (22), `user`, `keyFile` (приватный ключ), `askpassCommand` (печатает
-парольную фразу ключа в stdout), `passphraseFile`, `knownHostsFile`, `sudoPasswordFile`, `platform`
-(`linux` или `windows`), `stateDir` (переопределяет `remoteStateDir` для этого хоста).
+парольную фразу ключа в stdout; это команда Windows — на Linux и macOS используйте
+`passphraseFile`), `passphraseFile`, `knownHostsFile`, `sudoPasswordFile`, `platform` (`linux` или
+`windows`), `stateDir` (переопределяет `remoteStateDir` для этого хоста).
 
 ## Запуск
 

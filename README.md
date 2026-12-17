@@ -5,7 +5,7 @@
 <!-- mcp-name: io.github.usikpavel/sshjobs -->
 
 [![nuget](https://img.shields.io/nuget/v/SshJobs)](https://www.nuget.org/packages/SshJobs)
-![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux-blue)
+![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20macOS-blue)
 [![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/usikpavel/sshjobs/blob/v0.1.0/LICENSE)
 
 **English** | [Русский](https://github.com/usikpavel/sshjobs/blob/v0.1.0/README.ru.md)
@@ -73,10 +73,10 @@ non-interactive shell and a writable state directory.
 
 ## Requirements
 
-- .NET 10 SDK or the ASP.NET Core runtime. The dashboard uses the ASP.NET Core shared framework; the
-  SDK includes it.
-- SSH access to the target hosts with key-based authentication. Password login is not supported; a
-  sudo password, if needed, is read from a file.
+- .NET 10 SDK or the ASP.NET Core runtime on Windows, Linux or macOS. The dashboard uses the ASP.NET
+  Core shared framework; the SDK includes it.
+- SSH access to the target hosts (Linux or Windows) with key-based authentication. Password login is
+  not supported; a sudo password, if needed, is read from a file.
 - A writable state directory on every host: `/var/tmp/sshjobs` on Linux, `C:\ProgramData\sshjobs` on
   Windows.
 - `setsid` on Linux (normally present) and PowerShell 5.1+ on Windows.
@@ -152,8 +152,9 @@ The config is searched in this order: `--config <path>`, `SSHJOBS_CONFIG`, `~/.s
 | `hosts` | — | `name → host` map |
 
 A host entry: `host`, `port` (22), `user`, `keyFile` (private key), `askpassCommand` (prints the key
-passphrase to stdout), `passphraseFile`, `knownHostsFile`, `sudoPasswordFile`, `platform`
-(`linux` or `windows`), `stateDir` (overrides `remoteStateDir` for this host).
+passphrase to stdout; it is a Windows command — on Linux and macOS use `passphraseFile`),
+`passphraseFile`, `knownHostsFile`, `sudoPasswordFile`, `platform` (`linux` or `windows`), `stateDir`
+(overrides `remoteStateDir` for this host).
 
 ## Run
 
