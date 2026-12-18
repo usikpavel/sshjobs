@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Windows: the command is checked with the PowerShell parser before the job is created. A syntax error
+  makes `ssh_start` and `ssh_exec` return an error with the line and column at once, without a job
+  directory or a WMI process.
+
 ## 0.1.0 — 2026-12-16
 
 - First public release: MCP server, CLI and dashboard for long-running SSH jobs.

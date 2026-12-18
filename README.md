@@ -193,9 +193,10 @@ MCP client entry:
 | `ssh_hosts` | List hosts from `hosts.json` and the default host |
 
 The job backend follows the host platform. On Linux the command runs through `bash -lc` under `setsid`;
-on Windows through PowerShell, started with WMI so it is not a child of `sshd`. Job files live in
-`/var/tmp/sshjobs` or `C:\ProgramData\sshjobs`; the format is the same, so the tool name and the result
-shape do not depend on the platform.
+on Windows through PowerShell, started with WMI so it is not a child of `sshd`. Before a Windows job
+is created, the command is parsed by PowerShell: a syntax error is returned at once with the line and
+column, and no job appears. Job files live in `/var/tmp/sshjobs` or `C:\ProgramData\sshjobs`; the
+format is the same, so the tool name and the result shape do not depend on the platform.
 
 ## Dashboard
 

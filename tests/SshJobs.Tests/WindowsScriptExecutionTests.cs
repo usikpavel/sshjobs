@@ -317,6 +317,39 @@ public sealed class WindowsScriptExecutionTests
         }
     }
 
+    /// <summary>
+    /// Задача 81: синтаксическая ошибка команды видна до создания каталога и запуска через WMI —
+    /// start.ps1 пишет ошибку с номером строки и столбца и выходит с ненулевым кодом.
+    /// </summary>
+    [Test]
+    public async Task Start_Script_Rejects_Syntax_Error_Before_Creating_Directory()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var parent = CreateJobDir();
+        var dir = Path.Combine(parent, "not-created");
+        try
+        {
+            var start = WindowsJobsBackend.BuildStartScript(
+                dir, "Write-Output 'unterminated", "{}", WindowsJobsBackend.BuildRunScript(1024 * 1024));
+            var scriptPath = Path.Combine(parent, "start-syntax.ps1");
+            File.WriteAllText(scriptPath, start, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            var (exit, output) = RunPowerShellFile(scriptPath);
+
+            await Assert.That(exit).IsNotEqualTo(0);
+            await Assert.That(output).Contains("PowerShell syntax error at line 1, column 14");
+            await Assert.That(Directory.Exists(dir)).IsFalse();
+        }
+        finally
+        {
+            DeleteDirectoryWithRetry(parent);
+        }
+    }
+
     /// <summary>rc пишется до выхода run.ps1 — ждём процесс, иначе каталог ещё занят (cwd).</summary>
     private static void WaitForJobProcess(string dir)
     {

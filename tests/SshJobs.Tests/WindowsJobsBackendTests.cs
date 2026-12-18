@@ -109,6 +109,21 @@ public sealed class WindowsJobsBackendTests
     }
 
     [Test]
+    public async Task Start_Script_Checks_Syntax_Before_Creating_Directory()
+    {
+        var script = WindowsJobsBackend.BuildStartScript(
+            Dir, "hostname", "{}", WindowsJobsBackend.BuildRunScript(1024));
+
+        var parseAt = script.IndexOf("Parser]::ParseInput", StringComparison.Ordinal);
+        var createAt = script.IndexOf("CreateDirectory", StringComparison.Ordinal);
+
+        await Assert.That(parseAt).IsGreaterThan(-1);
+        await Assert.That(createAt).IsGreaterThan(parseAt);
+        await Assert.That(script).Contains("PowerShell syntax error at line");
+        await Assert.That(script).Contains("exit 2");
+    }
+
+    [Test]
     public async Task Windows_Start_Rejects_Sudo_Before_Network()
     {
         var cfg = new JobsConfig { DefaultHost = "w" };
@@ -118,5 +133,40 @@ public sealed class WindowsJobsBackendTests
 
         await Assert.That(() => backend.Start(null, "hostname", sudo: true, "test"))
             .Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task Windows_Start_Reports_Syntax_Error_From_Stderr()
+    {
+        var cfg = new JobsConfig { DefaultHost = "w" };
+        cfg.Hosts["w"] = new HostConfig { Host = "10.0.0.1", Platform = "windows" };
+        var ssh = new FailingExecutor(cfg);
+        var backend = new WindowsJobsBackend(ssh);
+
+        var error = await Assert.That(() => backend.Start(null, "Write-Output 'unterminated", false, "test"))
+            .Throws<InvalidOperationException>();
+
+        await Assert.That(error!.Message).Contains("Could not start the job");
+        await Assert.That(error.Message).Contains("PowerShell syntax error at line 1, column 14");
+        await Assert.That(ssh.Started).IsTrue();
+    }
+
+    /// <summary>Подмена SSH без сети: старт идёт, но скрипт возвращает ошибку парсера в stderr.</summary>
+    private sealed class FailingExecutor(JobsConfig cfg) : SshExecutor(cfg)
+    {
+        public bool Started { get; private set; }
+
+        public override ExecResult Run(
+            string? host,
+            string command,
+            int timeoutMs,
+            string? stdin,
+            int? maxBytes,
+            bool retryOnConnectionLoss,
+            bool reuseConnection)
+        {
+            Started = true;
+            return new ExecResult(2, string.Empty, "PowerShell syntax error at line 1, column 14: The string is missing the terminator: '.", false, 5);
+        }
     }
 }
