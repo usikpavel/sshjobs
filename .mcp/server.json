@@ -3,7 +3,7 @@
   "name": "io.github.usikpavel/sshjobs",
   "title": "SshJobs",
   "description": "MCP server, CLI and dashboard for long-running SSH jobs.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://github.com/usikpavel/sshjobs",
   "repository": {
     "url": "https://github.com/usikpavel/sshjobs",
@@ -13,7 +13,7 @@
     {
       "registryType": "nuget",
       "identifier": "SshJobs",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "streamable-http",
         "url": "http://127.0.0.1:9179/mcp"

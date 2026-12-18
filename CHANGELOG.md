@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 — 2026-12-18
 
 - Windows: the command is checked with the PowerShell parser before the job is created. A syntax error
   makes `ssh_start` and `ssh_exec` return an error with the line and column at once, without a job
   directory or a WMI process.
+- macOS is listed on the OS badge and tested in CI; `askpassCommand` is documented as a Windows command
+  (use `passphraseFile` on Linux and macOS).
 
 ## 0.1.0 — 2026-12-16
 

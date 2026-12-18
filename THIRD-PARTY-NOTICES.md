@@ -3,7 +3,7 @@
 The `SshJobs` package and the `sshjobs` tool include the following third-party components. Build-only
 packages (SourceLink, Microsoft.Build.Tasks.Git) are not distributed in the package and are omitted.
 The MIT license of this project is in
-[LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.0/LICENSE).
+[LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.1/LICENSE).
 
 | Component | Version | License | Project |
 |---|---|---|---|

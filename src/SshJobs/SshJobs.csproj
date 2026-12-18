@@ -16,7 +16,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>sshjobs</ToolCommandName>
     <PackageId>SshJobs</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>usikpavel</Authors>
     <Description>MCP server, CLI and dashboard for long-running SSH jobs.</Description>
     <PackageTags>ssh;ssh-jobs;dotnet-tool;mcp;mcp-server;model-context-protocol;ai-agents;background-jobs;remote-execution</PackageTags>
