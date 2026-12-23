@@ -19,6 +19,13 @@ public static class McpConnectionLogging
 {
     public const string Category = "SshJobs.McpConnections";
 
+    /// <summary>
+    /// Соединение без запроса короче этого порога — обычно предподключение браузера
+    /// (Chromium/Edge открывает сокет под опрос дашборда и закрывает его без HTTP-запроса);
+    /// пишем такое только на Debug. Дольше порога — вероятный таймаут заголовков.
+    /// </summary>
+    internal const double NoRequestWarningMs = 5000;
+
     public static void UseMcpConnectionLogging(this ListenOptions listen)
         => listen.Use(next => Create(next, () => listen.ApplicationServices));
 
@@ -108,11 +115,23 @@ public static class McpConnectionLogging
 
         if (snapshot.Requests == 0)
         {
-            log.LogWarning(
-                "MCP conn [{Id}] {Remote} closed without a request after {Elapsed:0} ms",
-                snapshot.ConnectionId,
-                snapshot.RemoteEndPoint,
-                elapsedMs);
+            if (elapsedMs >= NoRequestWarningMs)
+            {
+                log.LogWarning(
+                    "MCP conn [{Id}] {Remote} closed without a request after {Elapsed:0} ms (possible timeout)",
+                    snapshot.ConnectionId,
+                    snapshot.RemoteEndPoint,
+                    elapsedMs);
+            }
+            else
+            {
+                log.LogDebug(
+                    "MCP conn close [{Id}] {Remote} after {Elapsed:0} ms: no request",
+                    snapshot.ConnectionId,
+                    snapshot.RemoteEndPoint,
+                    elapsedMs);
+            }
+
             return;
         }
 

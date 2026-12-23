@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-12-23
+
+- A connection closed without any HTTP request is logged at Warning only when it lived long enough
+  to be a possible timeout (5 s); short unused connections (browser preconnect for the dashboard)
+  stay at Debug, so the log is not flooded.
+
 ## 0.1.3 — 2026-12-23
 
 - Connection logs resolve the remote endpoint from the Kestrel socket feature on .NET 10 (the

@@ -95,7 +95,7 @@ public sealed class McpConnectionLoggingTests
     }
 
     [Test]
-    public async Task Connection_without_request_logs_warning_with_remote_endpoint()
+    public async Task Quick_connection_without_request_is_debug_only()
     {
         var (services, tracker, log) = CreateServices();
         await using (services)
@@ -104,12 +104,30 @@ public sealed class McpConnectionLoggingTests
 
             await middleware(Connection());
 
-            var warning = log.Entries.Single(e => e.Level == LogLevel.Warning);
-            await Assert.That(warning.Message).Contains("closed without a request");
-            await Assert.That(warning.Message).Contains("[conn-1]");
-            await Assert.That(warning.Message).Contains("127.0.0.1:54321");
+            await Assert.That(log.Entries.Any(e => e.Level >= LogLevel.Warning)).IsFalse();
+            await Assert.That(log.Entries.Any(e =>
+                e.Level == LogLevel.Debug
+                && e.Message.Contains("MCP conn close [conn-1]")
+                && e.Message.Contains("127.0.0.1:54321")
+                && e.Message.Contains("no request"))).IsTrue();
             await Assert.That(tracker.Find("conn-1")).IsNull();
         }
+    }
+
+    [Test]
+    public async Task Long_connection_without_request_logs_warning_with_remote_endpoint()
+    {
+        var log = new CaptureLogger();
+        var snapshot = new McpConnectionSnapshot(
+            "conn-1", "127.0.0.1:54321", "127.0.0.1:10118", 0, 0, null, null, null, null);
+
+        McpConnectionLogging.LogClosed(log, snapshot, McpConnectionLogging.NoRequestWarningMs, null);
+
+        var warning = log.Entries.Single(e => e.Level == LogLevel.Warning);
+        await Assert.That(warning.Message).Contains("closed without a request");
+        await Assert.That(warning.Message).Contains("possible timeout");
+        await Assert.That(warning.Message).Contains("[conn-1]");
+        await Assert.That(warning.Message).Contains("127.0.0.1:54321");
     }
 
     [Test]

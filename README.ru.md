@@ -6,9 +6,9 @@
 
 [![nuget](https://img.shields.io/nuget/v/SshJobs)](https://www.nuget.org/packages/SshJobs)
 ![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20macOS-blue)
-[![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/usikpavel/sshjobs/blob/v0.1.3/LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/usikpavel/sshjobs/blob/v0.1.4/LICENSE)
 
-[English](https://github.com/usikpavel/sshjobs/blob/v0.1.3/README.md) | **Русский**
+[English](https://github.com/usikpavel/sshjobs/blob/v0.1.4/README.md) | **Русский**
 
 `sshjobs` запускает долгие команды на удалённых машинах по SSH и держит их живыми после обрыва
 соединения: сборки, деплои, бэкапы, чтение логов. Это .NET-инструмент с тремя лицами:
@@ -17,9 +17,9 @@
 - **CLI** — те же операции из терминала, включая разовый `exec`;
 - **дашборд** — локальная страница со списком команд и живым хвостом лога.
 
-[![Дашборд sshjobs](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.3/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.3/assets/sshjobs-ui.png)
+[![Дашборд sshjobs](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.4/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.4/assets/sshjobs-ui.png)
 
-> **Статус: 0.1.3.** Имена команд и MCP-инструментов могут меняться до 1.0.
+> **Статус: 0.1.4.** Имена команд и MCP-инструментов могут меняться до 1.0.
 
 > **Используется в [Solo .NET Harness](https://github.com/usikpavel/solo-dotnet-harness): харнесс поднимает сервис задачей VS Code и даёт агенту MCP-сервер `sshjobs`.**
 
@@ -176,6 +176,17 @@ sshjobs
 }
 ```
 
+## Диагностика
+
+Сервер пишет в консоль (и в файл, если задан `SSHJOBS_LOG`) запросы MCP и жизненный цикл соединений:
+
+- `MCP -> ... [trace] from <remote>` / `MCP <- ...` — каждый запрос с trace id соединения и удалённым адресом; `initialize` дополнительно показывает имя, версию клиента и протокол.
+- `MCP xx ...` — запрос оборван клиентом (отключение, сон, таймаут) с исключением или причиной обрыва.
+- `MCP !! ...` — необработанное исключение при обработке запроса.
+- `MCP conn ...` (`SshJobs.McpConnections`) — соединение закрыто без запроса (таймаут от 5 с), с оборванным запросом или исключением транспорта. Обычные и короткие неиспользованные соединения пишутся только на `Debug`.
+
+`SSHJOBS_LOG_LEVEL=Debug` включает открытие/закрытие каждого соединения и события Kestrel (FIN/reset). По умолчанию уровень `Information`: лог остаётся компактным, но содержит всё нужное, чтобы объяснить обрыв сессии.
+
 ## MCP-инструменты
 
 | Инструмент | Что делает |
@@ -250,4 +261,4 @@ dotnet tool uninstall -g SshJobs
 
 ## Лицензия
 
-MIT. См. [LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.3/LICENSE).
+MIT. См. [LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.4/LICENSE).
