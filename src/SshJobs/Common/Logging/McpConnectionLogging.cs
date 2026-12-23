@@ -22,6 +22,26 @@ public static class McpConnectionLogging
     public static void UseMcpConnectionLogging(this ListenOptions listen)
         => listen.Use(next => Create(next, () => listen.ApplicationServices));
 
+    /// <summary>
+    /// Считает HTTP-запросы на соединении (включая /health и дашборд), чтобы соединение без
+    /// запроса не путать с соединением, где запросы были, но не к /mcp.
+    /// </summary>
+    public static IApplicationBuilder UseMcpConnectionRequests(this IApplicationBuilder app)
+        => app.Use(async (ctx, next) =>
+        {
+            var tracker = ctx.RequestServices.GetService<McpConnectionTracker>();
+            var state = tracker?.Find(ctx.Connection.Id);
+            state?.BeginHttpRequest();
+            try
+            {
+                await next();
+            }
+            finally
+            {
+                state?.FinishRequest(ctx.Response.StatusCode);
+            }
+        });
+
     internal static ConnectionDelegate Create(ConnectionDelegate next, Func<IServiceProvider?> services)
     {
         return async connection =>
@@ -131,11 +151,8 @@ public sealed class McpConnectionTracker
     public McpConnectionState Start(ConnectionContext connection)
     {
         var id = connection.Features.Get<IConnectionIdFeature>()?.ConnectionId ?? "?";
-        var endpoints = connection.Features.Get<IConnectionEndPointFeature>();
-        var state = new McpConnectionState(
-            id,
-            FormatEndpoint(endpoints?.RemoteEndPoint),
-            FormatEndpoint(endpoints?.LocalEndPoint));
+        var (local, remote) = EndPoints(connection);
+        var state = new McpConnectionState(id, remote, local);
         _connections[id] = state;
         return state;
     }
@@ -144,6 +161,23 @@ public sealed class McpConnectionTracker
         => _connections.TryGetValue(connectionId, out var state) ? state : null;
 
     public void Complete(string connectionId) => _connections.TryRemove(connectionId, out _);
+
+    /// <summary>
+    /// Адреса соединения. В Kestrel .NET 10 transport-middleware (до HttpConnectionMiddleware)
+    /// отдаёт сокет через <see cref="IConnectionSocketFeature"/>, а <see cref="IConnectionEndPointFeature"/>
+    /// может отсутствовать — берём сокет, а feature оставляем как запасной путь.
+    /// </summary>
+    internal static (string Local, string Remote) EndPoints(ConnectionContext connection)
+    {
+        var socket = connection.Features.Get<IConnectionSocketFeature>()?.Socket;
+        if (socket is not null)
+        {
+            return (FormatEndpoint(socket.LocalEndPoint), FormatEndpoint(socket.RemoteEndPoint));
+        }
+
+        var endpoints = connection.Features.Get<IConnectionEndPointFeature>();
+        return (FormatEndpoint(endpoints?.LocalEndPoint), FormatEndpoint(endpoints?.RemoteEndPoint));
+    }
 
     public static string FormatEndpoint(EndPoint? endpoint) => endpoint?.ToString() ?? "?";
 }
@@ -170,9 +204,10 @@ public sealed class McpConnectionState
     public string RemoteEndPoint { get; }
     public string LocalEndPoint { get; }
 
-    public void BeginRequest(string method, string? tool)
+    public void BeginHttpRequest() => Interlocked.Increment(ref _requests);
+
+    public void NoteMcpRequest(string method, string? tool)
     {
-        Interlocked.Increment(ref _requests);
         lock (_gate)
         {
             _lastMethod = method;
@@ -229,11 +264,11 @@ public sealed record McpConnectionSnapshot(
     public static McpConnectionSnapshot From(ConnectionContext connection)
     {
         var id = connection.Features.Get<IConnectionIdFeature>()?.ConnectionId ?? "?";
-        var endpoints = connection.Features.Get<IConnectionEndPointFeature>();
+        var (local, remote) = McpConnectionTracker.EndPoints(connection);
         return new McpConnectionSnapshot(
             id,
-            McpConnectionTracker.FormatEndpoint(endpoints?.RemoteEndPoint),
-            McpConnectionTracker.FormatEndpoint(endpoints?.LocalEndPoint),
+            remote,
+            local,
             0,
             0,
             null,

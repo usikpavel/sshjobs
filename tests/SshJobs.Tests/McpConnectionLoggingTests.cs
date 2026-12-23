@@ -1,8 +1,11 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
+using Microsoft.AspNetCore.Connections.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SshJobs.Common.Logging;
@@ -74,7 +77,8 @@ public sealed class McpConnectionLoggingTests
                 _ =>
                 {
                     var state = tracker.Find(connection.ConnectionId);
-                    state!.BeginRequest("tools/call", "ssh_exec");
+                    state!.BeginHttpRequest();
+                    state.NoteMcpRequest("tools/call", "ssh_exec");
                     state.FinishRequest(200);
                     return Task.CompletedTask;
                 },
@@ -147,7 +151,8 @@ public sealed class McpConnectionLoggingTests
                 _ =>
                 {
                     var state = tracker.Find(connection.ConnectionId)!;
-                    state.BeginRequest("tools/call", "ssh_wait");
+                    state.BeginHttpRequest();
+                    state.NoteMcpRequest("tools/call", "ssh_wait");
                     state.AbortRequest("client disconnected");
                     return Task.CompletedTask;
                 },
@@ -167,6 +172,52 @@ public sealed class McpConnectionLoggingTests
     {
         await Assert.That(McpConnectionTracker.FormatEndpoint(new IPEndPoint(IPAddress.IPv6Loopback, 54321)))
             .IsEqualTo("[::1]:54321");
+    }
+
+    [Test]
+    public async Task EndPoints_uses_socket_feature_when_endpoint_feature_is_absent()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        await client.ConnectAsync(IPAddress.Loopback, port);
+        using var server = await listener.AcceptSocketAsync();
+
+        var connection = new DefaultConnectionContext("socket-conn");
+        connection.Features.Set<IConnectionSocketFeature>(new SocketFeature(server));
+
+        var (local, remote) = McpConnectionTracker.EndPoints(connection);
+
+        await Assert.That(local).IsEqualTo($"127.0.0.1:{port}");
+        await Assert.That(remote).IsEqualTo(server.RemoteEndPoint!.ToString());
+    }
+
+    [Test]
+    public async Task Non_mcp_requests_are_counted_on_connection()
+    {
+        var (services, tracker, _) = CreateServices();
+        await using (services)
+        {
+            var connection = Connection();
+            tracker.Start(connection);
+            var ctx = new DefaultHttpContext { RequestServices = services };
+            ctx.Connection.Id = connection.ConnectionId;
+            ctx.Request.Path = "/health";
+
+            var app = new ApplicationBuilder(services);
+            app.UseMcpConnectionRequests();
+            var pipeline = app.Build();
+
+            await pipeline(ctx);
+
+            await Assert.That(tracker.Find("conn-1")!.Snapshot().Requests).IsEqualTo(1);
+        }
+    }
+
+    private sealed class SocketFeature(Socket socket) : IConnectionSocketFeature
+    {
+        public Socket Socket { get; } = socket;
     }
 
     [Test]
@@ -193,6 +244,7 @@ public sealed class McpConnectionLoggingTests
             ctx.Request.Body = new MemoryStream(body);
 
             var app = new ApplicationBuilder(services);
+            app.UseMcpConnectionRequests();
             app.UseMcpRequestLogging();
             var pipeline = app.Build();
 

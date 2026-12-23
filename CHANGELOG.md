@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 — 2026-12-23
+
+- Connection logs resolve the remote endpoint from the Kestrel socket feature on .NET 10 (the
+  endpoint feature is not present at the transport-middleware layer), so `MCP ->` and `MCP conn`
+  show the real IPv4/IPv6 address and port.
+- HTTP requests are counted on a connection for every path (`/health`, dashboard, `/mcp`): only a
+  connection with no HTTP request at all is reported as "closed without a request".
+
 ## 0.1.2 — 2026-12-23
 
 - MCP connection diagnostics: every request line now shows the remote endpoint, and `initialize`

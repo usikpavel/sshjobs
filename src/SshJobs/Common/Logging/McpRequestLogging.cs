@@ -55,7 +55,7 @@ public static class McpRequestLogging
             var started = Stopwatch.GetTimestamp();
             var name = info.Method ?? http;
 
-            state?.BeginRequest(name, info.Tool);
+            state?.NoteMcpRequest(name, info.Tool);
             diag.Begin(name, info.Tool, http, trace);
             log.LogInformation(
                 "MCP -> {Method}{Tool} {Http} [{Trace}] from {Remote}{Client}",

@@ -132,6 +132,9 @@ public static class ServerHost
         });
 
         // Живой лог MCP-запросов: строка на входе и строка на выходе (метод, инструмент, статус, время).
+        // Счётчик HTTP-запросов на соединении — до фильтра по /mcp: иначе /health и дашборд
+        // выглядели бы как соединения «без запроса».
+        app.UseMcpConnectionRequests();
         app.UseMcpRequestLogging();
 
         // Клиент MCP держит Mcp-Session-Id от прежнего запуска сервиса. В stateless-режиме сервер такой

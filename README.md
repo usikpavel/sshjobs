@@ -6,9 +6,9 @@
 
 [![nuget](https://img.shields.io/nuget/v/SshJobs)](https://www.nuget.org/packages/SshJobs)
 ![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20macOS-blue)
-[![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/usikpavel/sshjobs/blob/v0.1.2/LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/usikpavel/sshjobs/blob/v0.1.3/LICENSE)
 
-**English** | [Русский](https://github.com/usikpavel/sshjobs/blob/v0.1.2/README.ru.md)
+**English** | [Русский](https://github.com/usikpavel/sshjobs/blob/v0.1.3/README.ru.md)
 
 `sshjobs` runs long commands on remote machines over SSH and keeps them alive after the connection drops:
 builds, deploys, backups, log tailing. It is a .NET tool with three faces:
@@ -17,9 +17,9 @@ builds, deploys, backups, log tailing. It is a .NET tool with three faces:
 - **CLI** — the same operations from a terminal, including one-shot `exec`;
 - **dashboard** — a local page with the job list and a live log tail.
 
-[![sshjobs dashboard](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.2/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.2/assets/sshjobs-ui.png)
+[![sshjobs dashboard](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.3/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.3/assets/sshjobs-ui.png)
 
-> **Status: 0.1.2.** Command names and MCP tool names may change before 1.0.
+> **Status: 0.1.3.** Command names and MCP tool names may change before 1.0.
 
 > **Used by [Solo .NET Harness](https://github.com/usikpavel/solo-dotnet-harness); the harness starts the service from a VS Code task and gives the agent the `sshjobs` MCP server.**
 
@@ -250,4 +250,4 @@ After updating a running service, restart it: the process keeps the old version.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.2/LICENSE).
+MIT. See [LICENSE](https://github.com/usikpavel/sshjobs/blob/v0.1.3/LICENSE).
