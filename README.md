@@ -25,7 +25,10 @@ builds, deploys, backups, log tailing. It is a .NET tool with three faces:
 
 > **Used by [Solo .NET Harness](https://github.com/usikpavel/solo-dotnet-harness); the harness starts the service from a VS Code task and gives the agent the `sshjobs` MCP server.**
 
-## Why it exists
+## What is sshjobs?
+
+sshjobs turns a long SSH command into a job with an id, a state, an exit code and a log on the target
+machine.
 
 An SSH session dies with your terminal. A build that takes twenty minutes dies with it, and the next
 attempt starts from zero. `nohup` keeps the process but not the result: you still need to find the log,
@@ -43,7 +46,7 @@ next tool call.
   any time;
 - the same job is visible in the CLI, in MCP and on the dashboard.
 
-## What becomes easier
+## Key Features
 
 - **Long commands stop being scary.** A deploy or a test suite runs as a job; you close the laptop and
   read the tail later.
@@ -56,7 +59,7 @@ next tool call.
 - **Jobs outlive the agent chat.** The state directory is shared by every user listed in `hosts.json`,
   so a job started by one account is visible to another.
 
-## A typical loop
+## Examples
 
 ```bash
 sshjobs                      # start the service: MCP endpoint and dashboard
@@ -65,7 +68,7 @@ sshjobs exec --host build "systemctl status nginx"
 # ssh_start → ssh_status / ssh_tail → ssh_wait → ssh_kill
 ```
 
-## When it is not a good fit
+## When not to use it
 
 One-off commands that finish in a second (plain `ssh` is simpler), a fleet of dozens of machines with
 orchestration and inventory (use a configuration-management tool), or hosts where you cannot get a
@@ -82,7 +85,7 @@ non-interactive shell and a writable state directory.
 - `setsid` on Linux (normally present) and PowerShell 5.1+ on Windows.
 - A `hosts.json` with at least one host; the tool does not create it.
 
-## Install
+## Installation
 
 Global tool (recommended for a workstation):
 
@@ -99,7 +102,7 @@ dotnet tool install SshJobs
 dotnet tool run sshjobs --version
 ```
 
-## Configure
+## Configuration
 
 Create `~/.sshjobs/hosts.json` (or pass `--config`, or set `SSHJOBS_CONFIG`):
 
