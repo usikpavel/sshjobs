@@ -19,8 +19,6 @@
 
 [![Дашборд sshjobs](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.1/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.1/assets/sshjobs-ui.png)
 
-*Нажмите на картинку, чтобы открыть скриншот целиком. Показан дашборд с демо-командами.*
-
 > **Статус: 0.1.1.** Имена команд и MCP-инструментов могут меняться до 1.0.
 
 > **Используется в [Solo .NET Harness](https://github.com/usikpavel/solo-dotnet-harness): харнесс поднимает сервис задачей VS Code и даёт агенту MCP-сервер `sshjobs`.**

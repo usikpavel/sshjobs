@@ -19,8 +19,6 @@ builds, deploys, backups, log tailing. It is a .NET tool with three faces:
 
 [![sshjobs dashboard](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.1/assets/sshjobs-ui.png)](https://raw.githubusercontent.com/usikpavel/sshjobs/v0.1.1/assets/sshjobs-ui.png)
 
-*Click the image to open the full-size screenshot. It shows the dashboard with demo jobs.*
-
 > **Status: 0.1.1.** Command names and MCP tool names may change before 1.0.
 
 > **Used by [Solo .NET Harness](https://github.com/usikpavel/solo-dotnet-harness); the harness starts the service from a VS Code task and gives the agent the `sshjobs` MCP server.**
