@@ -1,4 +1,4 @@
-﻿# sshjobs
+# sshjobs
 
 **MCP server, CLI and dashboard for long-running SSH jobs.**
 
