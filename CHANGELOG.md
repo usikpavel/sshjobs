@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 — 2026-12-23
+
+- MCP connection diagnostics: every request line now shows the remote endpoint, and `initialize`
+  also logs the client name, version and protocol.
+- A connection closed without any request, with an aborted request or with a transport exception is
+  logged at Warning with the connection id, remote endpoint, duration and reason; normal connections
+  are logged at Debug only.
+- `SSHJOBS_LOG_LEVEL` sets the `SshJobs` log level (`Information` by default); `Debug` adds every
+  connection open/close and Kestrel connection events.
+
 ## 0.1.1 — 2026-12-18
 
 - Windows: the command is checked with the PowerShell parser before the job is created. A syntax error

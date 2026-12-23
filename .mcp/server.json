@@ -1,9 +1,9 @@
-{
+﻿{
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.usikpavel/sshjobs",
   "title": "SshJobs",
   "description": "MCP server, CLI and dashboard for long-running SSH jobs.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "websiteUrl": "https://github.com/usikpavel/sshjobs",
   "repository": {
     "url": "https://github.com/usikpavel/sshjobs",
@@ -13,7 +13,7 @@
     {
       "registryType": "nuget",
       "identifier": "SshJobs",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": {
         "type": "streamable-http",
         "url": "http://127.0.0.1:9179/mcp"

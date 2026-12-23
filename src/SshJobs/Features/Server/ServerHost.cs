@@ -28,9 +28,21 @@ public static class ServerHost
             o.TimestampFormat = "HH:mm:ss ";
         });
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
-        builder.Logging.AddFilter("SshJobs", LogLevel.Information);
-        // Debug-логи Kestrel (accept/close, FIN) не включаем: разбору #035 они не помогли,
-        // но раздували Temp\sshjobs.log сотнями килобайт и вытесняли строки MCP ->/MCP <-.
+        var sshJobsLevel = LogLevel.Information;
+        if (Enum.TryParse<LogLevel>(Environment.GetEnvironmentVariable("SSHJOBS_LOG_LEVEL"), ignoreCase: true, out var configuredLevel)
+            && configuredLevel != LogLevel.None)
+        {
+            sshJobsLevel = configuredLevel;
+        }
+
+        builder.Logging.AddFilter("SshJobs", sshJobsLevel);
+        if (sshJobsLevel <= LogLevel.Debug)
+        {
+            // Полный разбор соединений — только по явному запросу (SSHJOBS_LOG_LEVEL=Debug):
+            // по умолчанию Kestrel-логи accept/close/FIN не пишем, они вытесняют MCP ->/<-.
+            builder.Logging.AddFilter("Microsoft.AspNetCore.Server.Kestrel.Connections", LogLevel.Debug);
+            builder.Logging.AddFilter("Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets", LogLevel.Debug);
+        }
 
         // В фореграунде (задача VS Code) вывод иначе остаётся только в терминале задачи.
         // run.cmd задаёт SSHJOBS_LOG; без переменной (тесты, прямой запуск exe) файл не пишем.
@@ -48,7 +60,9 @@ public static class ServerHost
         {
             // localhost MCP-клиента резолвится и в ::1, и в 127.0.0.1: слушаем оба loopback,
             // иначе клиент, выбравший IPv6, получает fetch failed при живом сервисе.
-            o.ListenLocalhost(options.Port);
+            // Middleware на каждом loopback пишет жизненный цикл соединения (Debug) и
+            // подозрительные закрытия — без запроса, с обрывом или исключением (Warning).
+            o.ListenLocalhost(options.Port, listen => listen.UseMcpConnectionLogging());
             o.Limits.KeepAliveTimeout = TimeSpan.MaxValue;
             o.Limits.MinRequestBodyDataRate = null;
             o.Limits.MinResponseDataRate = null;
@@ -58,6 +72,7 @@ public static class ServerHost
         builder.Services.AddSingleton<SshExecutor>();
         builder.Services.AddSingleton<JobStore>();
         builder.Services.AddSingleton<ServerDiagnostics>();
+        builder.Services.AddSingleton<McpConnectionTracker>();
         builder.Services.AddHostedService<JobJanitor>();
 
         builder.Services.AddSingleton(options);
