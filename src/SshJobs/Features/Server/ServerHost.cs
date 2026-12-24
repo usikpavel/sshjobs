@@ -13,6 +13,14 @@ namespace SshJobs.Features.Server;
 /// <summary>Сборка и запуск HTTP/MCP-сервера. Аргументы сюда уже разобраны фичей Cli.</summary>
 public static class ServerHost
 {
+    /// <summary>
+    /// Keep-alive для localhost-сервиса: фактически выключен, но конечным значением.
+    /// <see cref="TimeSpan.MaxValue"/> в Kestrel .NET 10 переполняет таймер и закрывает
+    /// idle-соединение через ~0.5 с — клиент получает fetch failed на повторном использовании
+    /// сокета (проверено 24.12.2026: 467–540 ms вместо бесконечности).
+    /// </summary>
+    internal static readonly TimeSpan KeepAliveTimeout = TimeSpan.FromHours(24);
+
     public static async Task<int> RunAsync(ServerOptions options, CancellationToken ct)
     {
         var cfg = JobsConfig.Load(options.ConfigPath);
@@ -63,7 +71,7 @@ public static class ServerHost
             // Middleware на каждом loopback пишет жизненный цикл соединения (Debug) и
             // подозрительные закрытия — без запроса, с обрывом или исключением (Warning).
             o.ListenLocalhost(options.Port, listen => listen.UseMcpConnectionLogging());
-            o.Limits.KeepAliveTimeout = TimeSpan.MaxValue;
+            o.Limits.KeepAliveTimeout = KeepAliveTimeout;
             o.Limits.MinRequestBodyDataRate = null;
             o.Limits.MinResponseDataRate = null;
         });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5 — 2026-12-24
+
+- Fixed `KeepAliveTimeout`: `TimeSpan.MaxValue` overflowed Kestrel's timer on .NET 10 and closed
+  idle connections after ~0.5 s, so a client reusing a pooled keep-alive socket got `fetch failed`
+  (the 23.12.2026 incident). Use a finite 24 h timeout instead.
+- Regression test: an idle TCP connection stays open longer than 1 s.
+
 ## 0.1.4 — 2026-12-23
 
 - A connection closed without any HTTP request is logged at Warning only when it lived long enough
